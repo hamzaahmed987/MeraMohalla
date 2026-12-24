@@ -1,14 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import Image from 'next/image';
-import {
-  CheckCircle2,
-  Download,
-  PlusSquare,
-  Share,
-  X,
-} from 'lucide-react';
+import { CheckCircle2, Download, PlusSquare, Share, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -22,6 +15,7 @@ interface PwaInstallContextValue {
   canNativeInstall: boolean;
   triggerInstall: () => Promise<void>;
   openGuide: () => void;
+  markReportSubmitted: () => void;
 }
 
 const PwaInstallContext = React.createContext<PwaInstallContextValue>({
@@ -30,6 +24,7 @@ const PwaInstallContext = React.createContext<PwaInstallContextValue>({
   canNativeInstall: false,
   triggerInstall: async () => {},
   openGuide: () => {},
+  markReportSubmitted: () => {},
 });
 
 export function usePwaInstall() {
@@ -37,6 +32,8 @@ export function usePwaInstall() {
 }
 
 const DISMISS_KEY = 'meramohalla-pwa-banner-dismissed';
+const VISITS_KEY = 'meramohalla-visits';
+const REPORTED_KEY = 'meramohalla-has-reported';
 const subscribeNoop = () => () => {};
 
 function getStandaloneSnapshot(): boolean {
@@ -63,6 +60,17 @@ function getInitialDismissedSnapshot(): boolean {
   try {
     return window.localStorage.getItem(DISMISS_KEY) === '1';
   } catch {
+    return true;
+  }
+}
+
+function getContextualEligibleSnapshot(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const reported = window.localStorage.getItem(REPORTED_KEY) === '1';
+    const visits = Number(window.localStorage.getItem(VISITS_KEY) ?? '0');
+    return reported || visits >= 2;
+  } catch {
     return false;
   }
 }
@@ -76,6 +84,7 @@ export function PwaInstallProvider({
     React.useState<BeforeInstallPromptEvent | null>(null);
   const [installedOverride, setInstalledOverride] = React.useState(false);
   const [dismissedOverride, setDismissedOverride] = React.useState(false);
+  const [eligibleOverride, setEligibleOverride] = React.useState(false);
   const [guideOpen, setGuideOpen] = React.useState(false);
   const [installedToast, setInstalledToast] = React.useState(false);
 
@@ -94,16 +103,33 @@ export function PwaInstallProvider({
     getInitialDismissedSnapshot,
     () => true
   );
+  const storedEligible = React.useSyncExternalStore(
+    subscribeNoop,
+    getContextualEligibleSnapshot,
+    () => false
+  );
 
   const isInstalled = isStandalone || installedOverride;
   const bannerDismissed = storedDismissed || dismissedOverride;
+  const isContextualEligible = storedEligible || eligibleOverride;
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    // Increment visit counter once per browser session for contextual second-visit prompt
+    try {
+      if (!window.sessionStorage.getItem('meramohalla-visit-counted')) {
+        const prev = Number(window.localStorage.getItem(VISITS_KEY) ?? '0');
+        window.localStorage.setItem(VISITS_KEY, String(prev + 1));
+        window.sessionStorage.setItem('meramohalla-visit-counted', '1');
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {
-        // Ignore registration errors in restricted browsing contexts
+        // Ignore registration errors in restricted contexts
       });
     }
 
@@ -141,12 +167,21 @@ export function PwaInstallProvider({
     setGuideOpen(true);
   }, [deferredPrompt]);
 
+  const markReportSubmitted = React.useCallback(() => {
+    setEligibleOverride(true);
+    try {
+      window.localStorage.setItem(REPORTED_KEY, '1');
+    } catch {
+      // Ignore
+    }
+  }, []);
+
   function dismissBanner() {
     setDismissedOverride(true);
     try {
       window.localStorage.setItem(DISMISS_KEY, '1');
     } catch {
-      // Ignore storage errors
+      // Ignore
     }
   }
 
@@ -157,47 +192,37 @@ export function PwaInstallProvider({
       canNativeInstall: Boolean(deferredPrompt),
       triggerInstall,
       openGuide: () => setGuideOpen(true),
+      markReportSubmitted,
     }),
-    [isInstalled, isIos, deferredPrompt, triggerInstall]
+    [isInstalled, isIos, deferredPrompt, triggerInstall, markReportSubmitted]
   );
 
   return (
     <PwaInstallContext.Provider value={value}>
       {children}
 
-      {/* Mobile floating "Add to Home Screen" banner with official MeraMohalla Logo */}
-      {!isInstalled && !bannerDismissed && (
+      {/* Contextual mobile-only install banner: appears only after first report or on 2nd visit */}
+      {!isInstalled && !bannerDismissed && isContextualEligible && (
         <div
           role="region"
-          aria-label="Install MeraMohalla app"
-          className="fixed inset-x-3 bottom-[68px] z-30 lg:hidden"
+          aria-label="Add MeraMohalla to Home Screen"
+          className="no-print fixed inset-x-3 bottom-[68px] z-30 md:hidden"
         >
-          <div className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#275842] bg-[#06331C] px-3.5 py-2.5 text-white shadow-xl">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-0.5">
-                <Image
-                  src="/logo.png"
-                  alt=""
-                  width={36}
-                  height={36}
-                  className="h-full w-full object-contain"
-                />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-white">
-                  Add MeraMohalla to Home Screen
-                </p>
-                <p className="truncate text-[11px] text-[#C8DFD1]">
-                  1-tap Karachi reporting from your phone
-                </p>
-              </div>
+          <div className="flex items-center justify-between gap-2.5 rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-3 py-2.5 text-[var(--ink)] shadow-[3px_3px_0_rgba(26,29,26,0.22)]">
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-bold text-[var(--ink)]">
+                Phone par MeraMohalla save karein
+              </p>
+              <p className="truncate text-[12px] text-[var(--ink-soft)]">
+                Agli shikayat ek tap mein darj karein
+              </p>
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => void triggerInstall()}
-                className="min-h-[36px] whitespace-nowrap rounded-lg bg-[#EA580C] px-3 text-xs font-extrabold text-white transition-colors hover:bg-[#C2410C] cursor-pointer"
+                className="min-h-[40px] whitespace-nowrap rounded-[4px] border border-[var(--register-green)] bg-[var(--register-green)] px-3 text-[12px] font-bold text-[var(--paper)] hover:bg-[var(--register-green-dark)] cursor-pointer"
               >
                 Add
               </button>
@@ -205,7 +230,7 @@ export function PwaInstallProvider({
                 type="button"
                 aria-label="Dismiss install banner"
                 onClick={dismissBanner}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-[#C8DFD1] hover:bg-white/10 hover:text-white cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--paper-dark)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -214,68 +239,57 @@ export function PwaInstallProvider({
         </div>
       )}
 
-      {/* Installed Confirmation Toast */}
+      {/* Installed Toast */}
       {installedToast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#0E8A3E] px-4 py-2 text-xs font-bold text-white shadow-lg"
+          className="no-print fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-[4px] border border-[var(--ink)] bg-[var(--register-green)] px-4 py-2 text-[12px] font-bold text-[var(--paper)] shadow-[3px_3px_0_rgba(26,29,26,0.25)]"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>MeraMohalla added to your home screen!</span>
+          <span>MeraMohalla added to your home screen.</span>
         </div>
       )}
 
-      {/* Accessible Add-to-Home-Screen Guide Modal */}
+      {/* Install Guide Dialog */}
       {guideOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-guide-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-[#061A12]/65 p-4 backdrop-blur-xs sm:items-center"
+          className="no-print fixed inset-0 z-50 flex items-end justify-center bg-[var(--ink)]/60 p-4 sm:items-center"
           onClick={() => setGuideOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-[#D5E4DA] bg-white p-5 text-[#062E1B] shadow-2xl"
+            className="w-full max-w-md rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-5 text-[var(--ink)] shadow-[4px_4px_0_rgba(26,29,26,0.28)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D5E4DA] bg-white p-0.5">
-                  <Image
-                    src="/logo.png"
-                    alt="MeraMohalla logo"
-                    width={40}
-                    height={40}
-                    className="h-full w-full object-contain"
-                  />
-                </div>
-                <div>
-                  <h2
-                    id="pwa-guide-title"
-                    className="text-base font-extrabold text-[#062E1B]"
-                  >
-                    Add MeraMohalla to Home Screen
-                  </h2>
-                  <p className="text-xs text-[#3F584A]">
-                    Use MeraMohalla like a native app on your phone or desktop.
-                  </p>
-                </div>
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--hairline)] pb-3">
+              <div>
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--register-green)]">
+                  HOME SCREEN SHORTCUT
+                </p>
+                <h2
+                  id="pwa-guide-title"
+                  className="mt-0.5 font-display text-[17px] font-bold text-[var(--ink)]"
+                >
+                  Add MeraMohalla to Home Screen
+                </h2>
               </div>
               <button
                 type="button"
                 aria-label="Close install guide"
                 onClick={() => setGuideOpen(false)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#3F584A] hover:bg-[#F4F8F4] hover:text-[#062E1B] cursor-pointer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--paper-dark)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
 
             {isIos ? (
-              <ol className="mt-4 space-y-3 rounded-xl border border-[#D5E4DA] bg-[#F4F8F4] p-4 text-sm text-[#062E1B]">
+              <ol className="mt-4 space-y-3 text-[15px] text-[var(--ink)]">
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0A4D2A] text-xs font-bold text-[#FDBA74]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
                     1
                   </span>
                   <span>
@@ -283,42 +297,40 @@ export function PwaInstallProvider({
                     <strong className="inline-flex items-center gap-1">
                       Share <Share className="h-3.5 w-3.5" aria-hidden="true" />
                     </strong>{' '}
-                    icon in Safari&apos;s bottom toolbar.
+                    button in Safari.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0A4D2A] text-xs font-bold text-[#FDBA74]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
                     2
                   </span>
                   <span>
-                    Scroll down and tap{' '}
+                    Tap{' '}
                     <strong className="inline-flex items-center gap-1">
                       Add to Home Screen{' '}
                       <PlusSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                    </strong>
-                    , then tap <strong>Add</strong>.
+                    </strong>{' '}
+                    and confirm.
                   </span>
                 </li>
               </ol>
             ) : (
-              <ol className="mt-4 space-y-3 rounded-xl border border-[#D5E4DA] bg-[#F4F8F4] p-4 text-sm text-[#062E1B]">
+              <ol className="mt-4 space-y-3 text-[15px] text-[var(--ink)]">
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0A4D2A] text-xs font-bold text-[#FDBA74]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
                     1
                   </span>
                   <span>
-                    Open your browser menu (<strong>⋮</strong> in Chrome / Edge
-                    on Android or Desktop).
+                    Open your browser menu (<strong>⋮</strong> in Chrome or Edge).
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0A4D2A] text-xs font-bold text-[#FDBA74]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
                     2
                   </span>
                   <span>
-                    Tap <strong>Add to Home screen</strong> or{' '}
-                    <strong>Install MeraMohalla</strong> to pin the logo to your
-                    device.
+                    Select <strong>Add to Home screen</strong> or{' '}
+                    <strong>Install app</strong>.
                   </span>
                 </li>
               </ol>
@@ -327,9 +339,9 @@ export function PwaInstallProvider({
             <button
               type="button"
               onClick={() => setGuideOpen(false)}
-              className="mt-4 min-h-[44px] w-full rounded-xl bg-[#0A4D2A] px-4 text-sm font-bold text-white transition-colors hover:bg-[#06331C] cursor-pointer"
+              className="mt-5 min-h-[44px] w-full rounded-[4px] border border-[var(--register-green)] bg-[var(--register-green)] px-4 text-[14px] font-bold text-[var(--paper)] hover:bg-[var(--register-green-dark)] cursor-pointer"
             >
-              Got it
+              Samajh aa gaya / Got it
             </button>
           </div>
         </div>
@@ -340,11 +352,9 @@ export function PwaInstallProvider({
 
 export function InstallAppButton({
   className,
-  variant = 'orange',
   label = 'Add to Home Screen',
 }: {
   className?: string;
-  variant?: 'orange' | 'outline' | 'green';
   label?: string;
 }) {
   const { isInstalled, triggerInstall } = usePwaInstall();
@@ -356,13 +366,7 @@ export function InstallAppButton({
       type="button"
       onClick={() => void triggerInstall()}
       className={cn(
-        'inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5 text-sm font-bold transition-colors duration-150 cursor-pointer',
-        variant === 'orange' &&
-          'bg-[#D95B00] text-white hover:bg-[#B84A00] shadow-xs',
-        variant === 'outline' &&
-          'border border-white/35 bg-white/10 text-white hover:bg-white/20',
-        variant === 'green' &&
-          'border border-[#D5E4DA] bg-[#E6F2EA] text-[#0A4D2A] hover:bg-[#D5E9DC]',
+        'inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-4 text-[13px] font-semibold text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.12)] transition-colors hover:bg-[var(--ink)] hover:text-[var(--paper)] cursor-pointer',
         className
       )}
     >

@@ -11,13 +11,6 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 
 interface SignedPhotoItem {
   reportId: string;
@@ -70,114 +63,113 @@ export function IssuePhotosCard({
 
   if (authorizedPhotoCount === 0) {
     return (
-      <div className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-xs text-slate-600">
-        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
+      <div className="flex items-start gap-2.5 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-3 text-[13px] text-[var(--ink-soft)]">
+        <Lock
+          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+          aria-hidden="true"
+        />
         <p className="leading-relaxed">
-          <strong>Photo privacy:</strong> Any photos attached to citizen reports
-          are kept private (never publicly exposed to avoid showing faces) and
-          are visible only to the original reporter and assigned authorities via
-          short-lived signed links.
+          <strong className="text-[var(--ink)]">Photo privacy:</strong> Attached
+          citizen photos stay private so faces or number plates are never exposed
+          publicly. Only the original reporter and the assigned department can
+          open them via short-lived links.
         </p>
       </div>
     );
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Camera className="h-4 w-4 text-emerald-700" />
-            <CardTitle className="text-base">
-              Private Attached {authorizedPhotoCount === 1 ? 'Photo' : 'Photos'}{' '}
-              ({authorizedPhotoCount})
-            </CardTitle>
-          </div>
-          <Badge variant="outline">
-            <Lock className="h-3 w-3" />
-            {viewerRole === 'authority'
-              ? 'Authority Access · 2m Signed URL'
-              : 'Your Private Upload · 2m Signed URL'}
-          </Badge>
+    <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[2px_2px_0_rgba(26,29,26,0.12)] space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
+        <div className="flex items-center gap-2">
+          <Camera
+            className="h-4 w-4 text-[var(--register-green)]"
+            aria-hidden="true"
+          />
+          <h2 className="font-display text-[17px] font-bold text-[var(--ink)]">
+            Private Evidence {authorizedPhotoCount === 1 ? 'Photo' : 'Photos'} (
+            {authorizedPhotoCount})
+          </h2>
         </div>
-        <CardDescription>
-          Private evidence stored in{' '}
-          <code className="font-mono text-xs">report-photos</code>. Signed links
-          expire automatically after 2 minutes.
-        </CardDescription>
-      </CardHeader>
+        <Badge variant="outline">
+          <Lock className="h-3 w-3" aria-hidden="true" />
+          {viewerRole === 'authority'
+            ? 'Department Access · 2m Link'
+            : 'Your Upload · 2m Link'}
+        </Badge>
+      </div>
 
-      <CardContent className="space-y-3">
-        {!photos ? (
+      {!photos ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={loadSignedPhotos}
+          disabled={loading}
+        >
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Opening secure link…
+            </>
+          ) : (
+            <>
+              <Eye className="h-4 w-4" />
+              View Private {authorizedPhotoCount === 1 ? 'Photo' : 'Photos'}
+            </>
+          )}
+        </Button>
+      ) : (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {photos.map((item) => (
+              <figure
+                key={item.reportId}
+                className="overflow-hidden rounded-[4px] border border-[var(--ink)] bg-[var(--paper)]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.signedUrl}
+                  alt="Private citizen evidence photo"
+                  className="max-h-72 w-full object-cover"
+                />
+                <figcaption className="flex items-center justify-between border-t border-[var(--hairline)] bg-[var(--paper-dark)] px-3 py-1.5 font-mono text-[11px] text-[var(--ink-soft)]">
+                  <span>{item.isOwn ? 'Uploaded by you' : 'Citizen upload'}</span>
+                  <span>
+                    {new Date(item.createdAt).toLocaleString('en-PK', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    })}
+                  </span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
+            size="sm"
             onClick={loadSignedPhotos}
             disabled={loading}
           >
             {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Generating short-lived signed link…
-              </>
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <>
-                <Eye className="h-4 w-4" />
-                View Private {authorizedPhotoCount === 1 ? 'Photo' : 'Photos'}
-              </>
+              <RefreshCw className="h-3.5 w-3.5" />
             )}
+            Refresh temporary links
           </Button>
-        ) : (
-          <div className="space-y-3">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {photos.map((item) => (
-                <figure
-                  key={item.reportId}
-                  className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={item.signedUrl}
-                    alt="Private citizen report photo"
-                    className="max-h-72 w-full object-cover"
-                  />
-                  <figcaption className="flex items-center justify-between px-3 py-2 text-[11px] text-slate-500">
-                    <span>{item.isOwn ? 'Uploaded by you' : 'Citizen upload'}</span>
-                    <span>
-                      {new Date(item.createdAt).toLocaleString('en-PK', {
-                        dateStyle: 'short',
-                        timeStyle: 'short',
-                      })}
-                    </span>
-                  </figcaption>
-                </figure>
-              ))}
-            </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={loadSignedPhotos}
-              disabled={loading}
-              className="text-xs text-slate-600"
-            >
-              {loading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <RefreshCw className="h-3.5 w-3.5" />
-              )}
-              Refresh signed links
-            </Button>
-          </div>
-        )}
+        </div>
+      )}
 
-        {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-            <span>{error}</span>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] px-3 py-2 text-[13px] text-[var(--signal-red)]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+    </section>
   );
 }

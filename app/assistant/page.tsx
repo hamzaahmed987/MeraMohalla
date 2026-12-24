@@ -1,46 +1,29 @@
-import Link from 'next/link';
-import { AlertCircle } from 'lucide-react';
+import type { Metadata } from 'next';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import { isVertexConfigured } from '@/lib/ai/model';
 import { AssistantChat } from '@/components/assistant/assistant-chat';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+
+export const metadata: Metadata = {
+  title: 'Ask MeraMohalla Assistant',
+  description:
+    'Ask questions about open street issues, manholes, streetlights, and repair records across Karachi in Urdu, Roman Urdu, or English.',
+};
 
 export const dynamic = 'force-dynamic';
 
 export default function AssistantPage() {
   if (!isSupabaseConfigured() || !isVertexConfigured()) {
     return (
-      <div className="mx-auto max-w-xl py-6">
-        <Card className="border-amber-200 bg-amber-50/60">
-          <CardHeader>
-            <div className="flex items-center gap-2 text-amber-800">
-              <AlertCircle className="h-5 w-5" />
-              <CardTitle className="text-amber-950">
-                Supabase &amp; Gemini API configuration required
-              </CardTitle>
-            </div>
-            <CardDescription className="text-amber-900">
-              Add your Supabase credentials and{' '}
-              <code className="font-mono text-xs">GOOGLE_VERTEX_API_KEY</code>{' '}
-              in <code className="font-mono text-xs">.env.local</code> to use
-              Ask MeraMohalla.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href="/auth"
-              className="text-sm font-semibold text-emerald-700 hover:underline"
-            >
-              Open Account &amp; Setup →
-            </Link>
-          </CardContent>
-        </Card>
+      <div className="mx-auto max-w-xl py-8">
+        <div className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+          <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
+            Mohalla Assistant is temporarily unavailable
+          </h1>
+          <p className="mt-2 text-[14px] text-[var(--ink-soft)]">
+            Please browse the live map or City Stats ledger in the meantime. For
+            emergencies in Karachi, call Police 15 or Rescue 1122.
+          </p>
+        </div>
       </div>
     );
   }

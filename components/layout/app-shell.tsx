@@ -1,202 +1,102 @@
 'use client';
 
 import * as React from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   AlertTriangle,
-  ArrowLeft,
-  ArrowUpRight,
   BarChart3,
-  Download,
   MapPin,
   MessageSquareText,
-  PlusCircle,
-  ShieldCheck,
-  UserCheck,
+  Plus,
+  Search,
 } from 'lucide-react';
 import type { AuthContext } from '@/lib/supabase/auth';
-import { usePwaInstall } from '@/components/pwa/install-app-prompt';
+import { useI18n } from '@/lib/i18n/context';
+import type { Locale } from '@/lib/i18n/translations';
+import {
+  MohallaTicker,
+  type TickerIssueItem,
+} from '@/components/layout/mohalla-ticker';
 import { cn, shortUserId } from '@/lib/utils';
 
 interface AppShellProps {
   children: React.ReactNode;
   authContext: AuthContext | null;
+  tickerItems: TickerIssueItem[];
 }
 
-const CITIZEN_NAV_ITEMS = [
-  { href: '/', label: 'Map', icon: MapPin },
-  { href: '/report', label: 'Report', icon: PlusCircle },
-  { href: '/scorecard', label: 'City Stats', icon: BarChart3 },
-  { href: '/assistant', label: 'Assistant', icon: MessageSquareText },
-] as const;
+const LOCALE_OPTIONS: Array<{ value: Locale; label: string; isUrdu?: boolean }> = [
+  { value: 'roman', label: 'Roman' },
+  { value: 'en', label: 'EN' },
+  { value: 'ur', label: 'اردو', isUrdu: true },
+];
 
-export function AppShell({ children, authContext }: AppShellProps) {
+export function AppShell({
+  children,
+  authContext,
+  tickerItems,
+}: AppShellProps) {
   const pathname = usePathname();
-  const isAuthorityPortal = pathname.startsWith('/dashboard');
-  const { isInstalled, triggerInstall } = usePwaInstall();
+  const { locale, setLocale, dict } = useI18n();
+  const isHome = pathname === '/';
 
-  // Dedicated Authority Operations Console (Dark Forest OLED + Orange Accents)
-  if (isAuthorityPortal) {
-    return (
-      <div
-        data-theme="ops"
-        className="flex min-h-dvh flex-col bg-[#061A12] text-[#F4FBF7]"
-      >
-        <a
-          href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#F97316] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-[#061A12] focus:shadow-lg"
-        >
-          Skip to main content
-        </a>
+  const primaryNav = [
+    { href: '/', label: dict.nav.map, icon: MapPin },
+    { href: '/report', label: dict.nav.report, icon: Plus },
+    { href: '/scorecard', label: dict.nav.stats, icon: BarChart3 },
+    { href: '/assistant', label: dict.nav.assistant, icon: MessageSquareText },
+  ] as const;
 
-        <header className="sticky top-0 z-40 border-b border-[#1E4735] bg-[#061A12]/95 backdrop-blur-md">
-          <div className="mx-auto flex min-h-[64px] max-w-7xl items-center justify-between gap-3 px-4">
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-2.5 rounded-xl py-1"
-            >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#275842] bg-white p-0.5 shadow-xs">
-                <Image
-                  src="/logo.png"
-                  alt="MeraMohalla logo"
-                  width={36}
-                  height={36}
-                  className="h-full w-full object-contain"
-                />
-              </div>
-              <div className="min-w-0 leading-tight">
-                <div className="flex items-center gap-2">
-                  <span className="truncate font-mono text-sm font-bold tracking-tight text-[#F4FBF7]">
-                    MeraMohalla Ops
-                  </span>
-                  <span className="hidden whitespace-nowrap rounded-full border border-[#F97316]/50 bg-[#F97316]/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FDBA74] sm:inline-block">
-                    Simulated Authority
-                  </span>
-                </div>
-                <span className="hidden text-xs text-[#9BC0AD] sm:block">
-                  Karachi Civic Dispatch &amp; Resolution Console
-                </span>
-              </div>
-            </Link>
-
-            <div className="flex items-center gap-2">
-              <Link
-                href="/"
-                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#275842] bg-[#0B261B] px-3.5 text-xs font-semibold text-[#F4FBF7] transition-colors duration-150 hover:bg-[#173F2E]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Public Citizen Map</span>
-                <span className="sm:hidden">Public App</span>
-              </Link>
-
-              <Link
-                href="/auth"
-                aria-label="Account and officer session"
-                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border border-[#22C55E]/40 bg-[#103224] px-3.5 text-xs font-semibold text-[#F4FBF7] transition-colors duration-150 hover:bg-[#173F2E]"
-              >
-                <ShieldCheck
-                  className="h-3.5 w-3.5 shrink-0 text-[#4ADE80]"
-                  aria-hidden="true"
-                />
-                <span className="max-w-[130px] truncate">
-                  {authContext?.role === 'authority'
-                    ? authContext.email ?? 'Authority Officer'
-                    : authContext
-                      ? `Citizen #${shortUserId(authContext.userId)}`
-                      : 'Sign in'}
-                </span>
-              </Link>
-            </div>
-          </div>
-        </header>
-
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 pb-12 outline-none"
-        >
-          {children}
-        </main>
-
-        <footer className="border-t border-[#1E4735] bg-[#04120C] py-4 text-xs text-[#9BC0AD]">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4">
-            <p>
-              <strong className="text-[#F4FBF7]">
-                MeraMohalla Authority Console
-              </strong>{' '}
-              — Simulated department portal for hackathon demonstration.
-            </p>
-            <p>
-              Not an emergency dispatch — for emergencies in Karachi, call
-              Police <strong className="text-[#FDBA74]">15</strong>.
-            </p>
-          </div>
-        </footer>
-      </div>
-    );
-  }
-
-  // Public Citizen App Shell (Botanical Sage-Cream + Forest Green + Warm Karachi Orange)
   return (
-    <div className="flex min-h-dvh flex-col bg-[#F4F8F4] text-[#062E1B]">
+    <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0A4D2A] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[4px] focus:border focus:border-[var(--paper)] focus:bg-[var(--register-green)] focus:px-4 focus:py-2.5 focus:text-[13px] focus:font-bold focus:text-[var(--paper)]"
       >
         Skip to main content
       </a>
 
-      {/* Forest Green + Orange Non-Emergency Civic Strip */}
+      {/* Emergency Civic Strip (Police 15 / Rescue 1122) */}
       <div
         role="note"
-        className="border-b border-[#06331C] bg-[#06331C] px-4 py-1.5 text-center text-xs text-[#E6F2EA]"
+        className="no-print border-b border-[var(--ink)] bg-[var(--ink)] px-4 py-1.5 text-center text-[12px] text-[var(--paper)]"
       >
-        <span className="inline-flex items-center gap-1.5 font-medium">
+        <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-medium">
           <AlertTriangle
-            className="h-3.5 w-3.5 shrink-0 text-[#FB923C]"
+            className="h-3.5 w-3.5 shrink-0 text-[var(--signal-red)]"
             aria-hidden="true"
           />
-          <span>
-            Independent Karachi civic platform — not an emergency service. Call
-            Police on <strong className="text-[#FDBA74]">15</strong> for
-            emergencies.
-          </span>
+          <span>{dict.emergencyBanner}</span>
         </span>
       </div>
 
-      {/* Crisp White Header with Official MeraMohalla Logo */}
-      <header className="sticky top-0 z-40 border-b border-[#D5E4DA] bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex min-h-[68px] max-w-6xl items-center justify-between gap-3 px-4">
-          <Link href="/" className="flex items-center gap-2.5 rounded-xl py-1">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#D5E4DA] bg-white p-0.5 shadow-2xs">
-              <Image
-                src="/logo.png"
-                alt="MeraMohalla logo"
-                width={42}
-                height={42}
-                priority
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <div className="leading-tight">
-              <span className="block text-base font-extrabold tracking-tight">
-                <span className="text-[#0A4D2A]">Mera</span>
-                <span className="text-[#0E8A3E]">Mohalla</span>
-              </span>
-              <span className="hidden text-[11px] font-semibold text-[#3F584A] sm:block">
-                Karachi Civic Tracker · میرا محلہ
-              </span>
-            </div>
+      {/* Slim Register-Green Header Band — wordmark set in Display + Nastaliq (no logo box) */}
+      <header className="no-print sticky top-0 z-40 border-b-2 border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)]">
+        <div className="mx-auto flex min-h-[60px] max-w-[1440px] items-center justify-between gap-3 px-4">
+          {/* Wordmark */}
+          <Link
+            href="/"
+            className="flex items-baseline gap-2.5 py-1 text-[var(--paper)] transition-opacity hover:opacity-90"
+          >
+            <span className="font-display text-[20px] font-extrabold uppercase tracking-[-0.02em] sm:text-[22px]">
+              MeraMohalla
+            </span>
+            <span
+              lang="ur"
+              dir="rtl"
+              className="font-urdu text-[16px] leading-[1.8] text-[var(--paper)]/90 sm:text-[18px]"
+            >
+              میرا محلہ
+            </span>
           </Link>
 
-          {/* Center Rounded-Full Pill Nav */}
+          {/* Primary Nav (Desktop) */}
           <nav
-            aria-label="Primary citizen navigation"
+            aria-label="Primary navigation"
             className="hidden items-center gap-1 lg:flex"
           >
-            {CITIZEN_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            {primaryNav.map(({ href, label }) => {
               const active =
                 href === '/' ? pathname === '/' : pathname.startsWith(href);
               return (
@@ -205,165 +105,279 @@ export function AppShell({ children, authContext }: AppShellProps) {
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition-colors duration-150',
+                    'inline-flex min-h-[40px] items-center whitespace-nowrap rounded-[4px] px-3.5 text-[14px] font-semibold tracking-tight transition-colors',
                     active
-                      ? 'bg-[#0A4D2A] text-white shadow-2xs'
-                      : 'text-[#062E1B] hover:bg-[#E6F2EA]'
+                      ? 'bg-[var(--paper)] text-[var(--ink)]'
+                      : 'text-[var(--paper)]/90 hover:bg-[var(--register-green-dark)] hover:text-[var(--paper)]'
                   )}
                 >
-                  <Icon
-                    className={cn(
-                      'h-4 w-4 shrink-0',
-                      active ? 'text-[#FDBA74]' : 'text-[#0E8A3E]'
-                    )}
-                    aria-hidden="true"
-                  />
                   {label}
                 </Link>
               );
             })}
+            <Link
+              href="/track"
+              aria-current={pathname.startsWith('/track') ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-[40px] items-center whitespace-nowrap rounded-[4px] px-3.5 text-[14px] font-semibold tracking-tight transition-colors',
+                pathname.startsWith('/track')
+                  ? 'bg-[var(--paper)] text-[var(--ink)]'
+                  : 'text-[var(--paper)]/90 hover:bg-[var(--register-green-dark)] hover:text-[var(--paper)]'
+              )}
+            >
+              {dict.nav.track}
+            </Link>
           </nav>
 
-          {/* Right Action Cluster: Orange Install Pill + Forest Authority Ops + Session */}
-          <div className="flex items-center gap-2">
-            {!isInstalled && (
-              <button
-                type="button"
-                onClick={() => void triggerInstall()}
-                aria-label="Add MeraMohalla to Home Screen or Desktop"
-                className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full bg-[#D95B00] px-3.5 text-xs font-extrabold text-white shadow-xs transition-colors duration-150 hover:bg-[#B84A00] cursor-pointer"
+          {/* Right Cluster: Language Switcher + Quiet Utility Links */}
+          <div className="flex items-center gap-3">
+            {/* EN | اردو | Roman Language Switcher */}
+            <div
+              role="group"
+              aria-label="Language switcher"
+              className="inline-flex items-center rounded-[4px] border border-[var(--paper)]/30 bg-[var(--register-green-dark)] p-0.5"
+            >
+              {LOCALE_OPTIONS.map((opt) => {
+                const active = locale === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setLocale(opt.value)}
+                    className={cn(
+                      'min-h-[32px] rounded-[3px] px-2 text-[12px] font-semibold transition-colors cursor-pointer',
+                      opt.isUrdu && 'font-urdu text-[13px] leading-[1.6]',
+                      active
+                        ? 'bg-[var(--paper)] text-[var(--ink)]'
+                        : 'text-[var(--paper)]/85 hover:text-[var(--paper)]'
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Quiet right-side links on desktop */}
+            <div className="hidden items-center gap-3 border-s border-[var(--paper)]/25 ps-3 text-[13px] md:flex">
+              <Link
+                href="/dashboard"
+                className={cn(
+                  'whitespace-nowrap underline-offset-4 transition-colors hover:underline',
+                  pathname.startsWith('/dashboard')
+                    ? 'font-bold text-[var(--paper)] underline'
+                    : 'text-[var(--paper)]/80 hover:text-[var(--paper)]'
+                )}
               >
-                <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">Add to Home</span>
-                <span className="sm:hidden">Install</span>
-              </button>
-            )}
-
-            <Link
-              href="/dashboard"
-              className="inline-flex min-h-[40px] items-center gap-1 whitespace-nowrap rounded-full bg-[#06331C] px-3.5 text-xs font-bold text-white transition-colors duration-150 hover:bg-[#0A4D2A]"
-            >
-              <ShieldCheck
-                className="h-3.5 w-3.5 shrink-0 text-[#FB923C]"
-                aria-hidden="true"
-              />
-              <span className="hidden sm:inline">Authority Ops</span>
-              <span className="sm:hidden">Ops</span>
-              <ArrowUpRight
-                className="h-3.5 w-3.5 shrink-0 text-[#9BC0AD]"
-                aria-hidden="true"
-              />
-            </Link>
-
-            <Link
-              href="/auth"
-              aria-label={
-                authContext
-                  ? `Signed in as ${authContext.role}`
-                  : 'Sign in to MeraMohalla'
-              }
-              className={cn(
-                'inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-bold transition-colors duration-150',
-                authContext
-                  ? authContext.role === 'authority'
-                    ? 'border-orange-300 bg-[#FFF4E8] text-[#B84A00] hover:bg-orange-100'
-                    : 'border-[#0E8A3E]/40 bg-[#E6F2EA] text-[#0A4D2A] hover:bg-[#D5E9DC]'
-                  : 'border-[#D5E4DA] bg-[#F4F8F4] text-[#062E1B] hover:bg-[#E6F2EA]'
-              )}
-            >
-              {authContext?.role === 'authority' ? (
-                <ShieldCheck
-                  className="h-4 w-4 shrink-0 text-[#D95B00]"
-                  aria-hidden="true"
-                />
-              ) : (
-                <UserCheck
-                  className="h-4 w-4 shrink-0 text-[#0E8A3E]"
-                  aria-hidden="true"
-                />
-              )}
-              <span className="hidden md:inline">
+                {dict.nav.authority}
+              </Link>
+              <Link
+                href="/auth"
+                className={cn(
+                  'whitespace-nowrap underline-offset-4 transition-colors hover:underline',
+                  pathname.startsWith('/auth')
+                    ? 'font-bold text-[var(--paper)] underline'
+                    : 'text-[var(--paper)]/80 hover:text-[var(--paper)]'
+                )}
+              >
                 {authContext
                   ? authContext.role === 'authority'
-                    ? 'Authority'
-                    : `Citizen #${shortUserId(authContext.userId)}`
-                  : 'Sign in'}
-              </span>
-            </Link>
+                    ? authContext.email?.split('@')[0] ?? dict.nav.account
+                    : `#${shortUserId(authContext.userId)}`
+                  : dict.nav.signIn}
+              </Link>
+            </div>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Aaj ka Mohalla Live Register Ticker */}
+      <MohallaTicker items={tickerItems} />
+
+      {/* Main Content — home runs edge-to-edge for map-first layout */}
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-36 outline-none md:pb-12"
+        className={cn(
+          'w-full flex-1 pb-24 outline-none lg:pb-12',
+          isHome ? '' : 'mx-auto max-w-[1200px] px-4 py-6 sm:px-6'
+        )}
       >
         {children}
       </main>
 
-      {/* Forest Green Footer with Logo */}
-      <footer className="hidden border-t border-[#D5E4DA] bg-[#06331C] py-6 text-xs text-[#D5E4DA] md:block">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5">
-              <Image
-                src="/logo.png"
-                alt="MeraMohalla logo"
-                width={28}
-                height={28}
-                className="h-full w-full object-contain"
-              />
+      {/* Municipal Register Footer */}
+      <footer className="no-print border-t-2 border-[var(--ink)] bg-[var(--paper-dark)] text-[var(--ink)] pb-24 lg:pb-0">
+        <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
+          <div className="space-y-2 sm:col-span-2">
+            <div className="flex items-baseline gap-2">
+              <span className="font-display text-[17px] font-extrabold uppercase tracking-[-0.01em] text-[var(--register-green)]">
+                MeraMohalla
+              </span>
+              <span
+                lang="ur"
+                dir="rtl"
+                className="font-urdu text-[15px] leading-[1.8] text-[var(--ink)]"
+              >
+                میرا محلہ
+              </span>
             </div>
-            <p>
-              <strong className="text-white">MeraMohalla</strong> — Independent
-              Karachi civic reporting &amp; accountability tracker.
+            <p className="max-w-md text-[14px] text-[var(--ink-soft)]">
+              {dict.footer.tagline}
+            </p>
+            <p className="max-w-md text-[12px] text-[var(--ink-muted)]">
+              {dict.footer.dataNote}
             </p>
           </div>
-          <p className="text-[#9BC0AD]">
-            No resident profiling or public reporter PII. Authority accounts are
-            simulated for hackathon demo.
-          </p>
+
+          <div>
+            <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+              REGISTER LINKS
+            </h2>
+            <ul className="mt-2.5 space-y-2 text-[14px]">
+              <li>
+                <Link
+                  href="/track"
+                  className="text-[var(--ink)] underline-offset-4 hover:text-[var(--register-green)] hover:underline"
+                >
+                  {dict.footer.track}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/about"
+                  className="text-[var(--ink)] underline-offset-4 hover:text-[var(--register-green)] hover:underline"
+                >
+                  {dict.footer.about}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/privacy"
+                  className="text-[var(--ink)] underline-offset-4 hover:text-[var(--register-green)] hover:underline"
+                >
+                  {dict.footer.privacy}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/dashboard"
+                  className="text-[var(--ink)] underline-offset-4 hover:text-[var(--register-green)] hover:underline"
+                >
+                  {dict.footer.authority}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/auth"
+                  className="text-[var(--ink)] underline-offset-4 hover:text-[var(--register-green)] hover:underline"
+                >
+                  {dict.nav.signIn}
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--signal-red)]">
+              {dict.footer.emergencyHeading}
+            </h2>
+            <ul className="mt-2.5 space-y-1.5 font-mono text-[13px] text-[var(--ink)]">
+              <li className="flex items-center justify-between border-b border-[var(--hairline)] pb-1">
+                <span>Police Madadgar</span>
+                <strong className="text-[var(--signal-red)]">15</strong>
+              </li>
+              <li className="flex items-center justify-between border-b border-[var(--hairline)] pb-1">
+                <span>Rescue Ambulance</span>
+                <strong>1122</strong>
+              </li>
+              <li className="flex items-center justify-between border-b border-[var(--hairline)] pb-1">
+                <span>Edhi Foundation</span>
+                <strong>115</strong>
+              </li>
+              <li className="flex items-center justify-between pb-1">
+                <span>Chhipa Ambulance</span>
+                <strong>1020</strong>
+              </li>
+            </ul>
+          </div>
         </div>
       </footer>
 
-      {/* Mobile Bottom Navigation (Forest Green + Warm Orange Active Bar) */}
+      {/* Mobile Bottom Navigation (56px targets, centre-raised Report CTA) */}
       <nav
-        aria-label="Mobile citizen navigation"
-        className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-[#D5E4DA] bg-white/95 backdrop-blur-md lg:hidden"
+        aria-label="Mobile navigation"
+        className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t-2 border-[var(--ink)] bg-[var(--paper-card)] lg:hidden"
       >
-        <div className="grid grid-cols-4">
-          {CITIZEN_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active =
-              href === '/' ? pathname === '/' : pathname.startsWith(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'relative flex min-h-[56px] flex-col items-center justify-center gap-1 text-xs font-bold transition-colors duration-150',
-                  active ? 'text-[#0A4D2A]' : 'text-[#3F584A] hover:text-[#0A4D2A]'
-                )}
-              >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 h-[3px] w-12 rounded-b-full bg-[#EA580C]"
-                  />
-                )}
-                <Icon
-                  className={cn(
-                    'h-5 w-5',
-                    active ? 'stroke-[2.25] text-[#0A4D2A]' : 'text-[#3F584A]'
-                  )}
-                  aria-hidden="true"
-                />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
+        <div className="grid grid-cols-5 items-end">
+          <Link
+            href="/"
+            aria-current={pathname === '/' ? 'page' : undefined}
+            className={cn(
+              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+              pathname === '/'
+                ? 'bg-[var(--paper-dark)] text-[var(--register-green)]'
+                : 'text-[var(--ink-soft)]'
+            )}
+          >
+            <MapPin className="h-5 w-5" aria-hidden="true" />
+            <span>{dict.nav.map}</span>
+          </Link>
+
+          <Link
+            href="/track"
+            aria-current={pathname.startsWith('/track') ? 'page' : undefined}
+            className={cn(
+              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+              pathname.startsWith('/track')
+                ? 'bg-[var(--paper-dark)] text-[var(--register-green)]'
+                : 'text-[var(--ink-soft)]'
+            )}
+          >
+            <Search className="h-5 w-5" aria-hidden="true" />
+            <span>{dict.nav.track}</span>
+          </Link>
+
+          {/* Centre-raised Report CTA */}
+          <Link
+            href="/report"
+            aria-current={pathname.startsWith('/report') ? 'page' : undefined}
+            className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 pb-1 text-[11px] font-bold text-[var(--register-green)]"
+          >
+            <span className="-mt-4 flex h-11 w-11 items-center justify-center rounded-[4px] border-2 border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)] shadow-[2px_2px_0_rgba(26,29,26,0.22)]">
+              <Plus className="h-6 w-6" aria-hidden="true" />
+            </span>
+            <span>{dict.nav.report}</span>
+          </Link>
+
+          <Link
+            href="/scorecard"
+            aria-current={pathname.startsWith('/scorecard') ? 'page' : undefined}
+            className={cn(
+              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+              pathname.startsWith('/scorecard')
+                ? 'bg-[var(--paper-dark)] text-[var(--register-green)]'
+                : 'text-[var(--ink-soft)]'
+            )}
+          >
+            <BarChart3 className="h-5 w-5" aria-hidden="true" />
+            <span>{dict.nav.stats}</span>
+          </Link>
+
+          <Link
+            href="/assistant"
+            aria-current={pathname.startsWith('/assistant') ? 'page' : undefined}
+            className={cn(
+              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+              pathname.startsWith('/assistant')
+                ? 'bg-[var(--paper-dark)] text-[var(--register-green)]'
+                : 'text-[var(--ink-soft)]'
+            )}
+          >
+            <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+            <span>{dict.nav.assistant}</span>
+          </Link>
         </div>
       </nav>
     </div>

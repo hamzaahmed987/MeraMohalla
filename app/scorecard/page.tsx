@@ -1,94 +1,74 @@
-import Link from 'next/link';
-import { AlertCircle } from 'lucide-react';
+import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
-import type { AreaScorecardRow, HotspotPairRow } from '@/lib/types/database';
-import {
-  ScorecardView,
-  type CompactIssue,
-} from '@/components/scorecard/scorecard-view';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import type { HotspotPairRow, IssueRow } from '@/lib/types/database';
+import { ScorecardView } from '@/components/scorecard/scorecard-view';
+
+export const metadata: Metadata = {
+  title: 'Karachi City Stats & Department Ledger',
+  description:
+    'Sortable Karachi civic scorecard comparing open backlog, resolved reports, median days to fix, oldest open slips, and 7-day activity by department and area.',
+};
 
 export const dynamic = 'force-dynamic';
+
+function getServerTimestampMs(): number {
+  return new Date().getTime();
+}
 
 export default async function ScorecardPage() {
   if (!isSupabaseConfigured()) {
     return (
-      <div className="mx-auto max-w-xl py-6">
-        <Card className="border-amber-200 bg-amber-50/60">
-          <CardHeader>
-            <div className="flex items-center gap-2 text-amber-800">
-              <AlertCircle className="h-5 w-5" />
-              <CardTitle className="text-amber-950">
-                Supabase environment variables required
-              </CardTitle>
-            </div>
-            <CardDescription className="text-amber-900">
-              Configure <code className="font-mono text-xs">.env.local</code> to
-              view the Karachi Area Scorecard.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href="/auth"
-              className="text-sm font-semibold text-emerald-700 hover:underline"
-            >
-              Open Account &amp; Setup →
-            </Link>
-          </CardContent>
-        </Card>
+      <div className="mx-auto max-w-xl py-8">
+        <div className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+          <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
+            City Stats ledger is temporarily unavailable
+          </h1>
+          <p className="mt-2 text-[14px] text-[var(--ink-soft)]">
+            Please try again shortly.
+          </p>
+        </div>
       </div>
     );
   }
 
-  let scorecard: AreaScorecardRow[] = [];
+  let issues: IssueRow[] = [];
   let hotspots: HotspotPairRow[] = [];
-  let issues: CompactIssue[] = [];
   let fetchError: string | null = null;
 
   try {
     const supabase = await createClient();
-    const [scoreRes, hotspotRes, issuesRes] = await Promise.all([
-      supabase.rpc('get_area_scorecard'),
-      supabase.rpc('get_hotspot_pairs'),
+    const [issuesRes, hotspotRes] = await Promise.all([
       supabase
         .from('issues')
-        .select(
-          'id, title, category, status, area, urgency, report_count, is_demo, department, created_at'
-        )
+        .select('*')
+        .order('created_at', { ascending: false })
         .limit(500),
+      supabase.rpc('get_hotspot_pairs'),
     ]);
 
-    if (scoreRes.error) {
-      fetchError = scoreRes.error.message;
-    } else if (scoreRes.data) {
-      scorecard = scoreRes.data;
+    if (issuesRes.error) {
+      fetchError = issuesRes.error.message;
+    } else if (issuesRes.data) {
+      issues = issuesRes.data;
     }
 
     if (!hotspotRes.error && hotspotRes.data) {
       hotspots = hotspotRes.data;
     }
-
-    if (!issuesRes.error && issuesRes.data) {
-      issues = issuesRes.data;
-    }
   } catch (err) {
     fetchError =
-      err instanceof Error ? err.message : 'Unable to load scorecard data.';
+      err instanceof Error ? err.message : 'Unable to load city stats.';
   }
+
+  const referenceNowMs = getServerTimestampMs();
 
   return (
     <ScorecardView
-      initialScorecard={scorecard}
-      initialHotspots={hotspots}
       initialIssues={issues}
+      initialHotspots={hotspots}
       fetchError={fetchError}
+      referenceNowMs={referenceNowMs}
     />
   );
 }

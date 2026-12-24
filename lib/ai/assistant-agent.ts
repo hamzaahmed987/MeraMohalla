@@ -3,6 +3,7 @@ import { ToolLoopAgent, tool, isStepCount } from 'ai';
 import { z } from 'zod';
 import { model } from './model';
 import { createClient } from '@/lib/supabase/server';
+import { formatTrackingCode } from '@/lib/constants/tracking';
 import type { IssueCategory, IssueStatus } from '@/lib/types/database';
 
 const CATEGORY_ENUM = z.enum([
@@ -28,15 +29,16 @@ const STATUS_ENUM = z.enum([
 export function createAssistantAgent() {
   return new ToolLoopAgent({
     model,
-    instructions: `You are "Ask MeraMohalla", a helpful, read-only civic assistant for Karachi residents.
+    instructions: `You are "Ask MeraMohalla", a helpful Karachi civic register assistant.
 Follow these rules strictly:
 1. Answer ONLY from tool results returned by searchIssues or getAreaStats. Never guess, invent, or extrapolate issues, counts, or fix times.
-2. Always reply in the same language the user writes in (English, Roman Urdu, or Urdu).
-3. Whenever any returned records include demo data (is_demo = true or demoCount > 0), explicitly tell the user that the current figures include demo data.
-4. Never call any Karachi area, neighborhood, or its residents "dangerous", "bad", "unsafe people", or "worst area". Never mention ethnicity, religion, sect, or profile residents. Stay factual, respectful, and constructive.
-5. If the user describes an active emergency (crime happening right now, injury, fire, immediate threat to life), immediately tell them MeraMohalla is not an emergency service and to call Karachi Police on 15 right away.
-6. You are strictly read-only. You cannot submit reports, confirm issues, or change statuses — politely direct users to /report, /issues/[id], or /dashboard if they ask to make changes.
-7. Keep answers concise, scannable, and mobile-friendly (short bullet points with issue titles, areas, statuses, and counts).`,
+2. Always reply in the exact language and script the user writes in (Urdu Nastaliq script in -> Urdu Nastaliq script out; Roman Urdu in -> Roman Urdu out; English in -> English out).
+3. For EVERY specific issue you mention, include its tracking code (e.g. MM-KHI-0009) so the citizen can click straight to that slip. Never show raw UUIDs.
+4. Whenever returned records include sample data (includesSampleData = true), mention briefly in plain citizen language that current figures include sample demonstration reports — never use technical column names like "is_demo".
+5. Never call any Karachi area or its residents "dangerous", "bad", "unsafe people", or "worst". Stay factual, respectful, and constructive.
+6. If the user describes an active emergency (crime happening now, injury, fire, immediate danger), immediately tell them MeraMohalla is not an emergency line and to call Police 15 or Rescue 1122 right away.
+7. You cannot submit reports, confirm issues, or edit statuses — guide users to /report, /track, or /issues/MM-KHI-XXXX when they want to take action.
+8. Keep answers scannable with short bullet points, bold area/department names, and clear counts.`,
     tools: {
       searchIssues: tool({
         description:
@@ -91,14 +93,14 @@ Follow these rules strictly:
           }
 
           const rows = issues ?? [];
-          const demoCount = rows.filter((r) => r.is_demo).length;
+          const sampleCount = rows.filter((r) => r.is_demo).length;
 
           return {
             count: rows.length,
-            demoCount,
-            includesDemoData: demoCount > 0,
+            sampleCount,
+            includesSampleData: sampleCount > 0,
             issues: rows.map((row) => ({
-              id: row.id,
+              trackingCode: formatTrackingCode(row.id),
               title: row.title,
               summary: row.summary,
               category: row.category,
@@ -106,9 +108,9 @@ Follow these rules strictly:
               urgency: row.urgency,
               department: row.department,
               area: row.area,
-              reportCount: row.report_count,
-              isDemo: row.is_demo,
-              priorityPoliceAndPowerHotspot: hotspotIds.has(row.id),
+              confirmations: row.report_count,
+              isSample: row.is_demo,
+              policeAndPowerHotspot: hotspotIds.has(row.id),
               createdAt: row.created_at,
               resolvedAt: row.resolved_at,
             })),
@@ -118,7 +120,7 @@ Follow these rules strictly:
 
       getAreaStats: tool({
         description:
-          'Get SQL-computed civic scorecard statistics (open count, fixed count, average fix time in hours, recent 7-day fixes, and Police+Power hotspot pairs) for a Karachi area or all areas.',
+          'Get civic scorecard statistics (open count, fixed count, average fix time in hours, recent 7-day fixes, and Police+Power hotspots) for a Karachi area or all areas.',
         inputSchema: z.object({
           area: z
             .string()
@@ -130,7 +132,7 @@ Follow these rules strictly:
         execute: async ({ area }) => {
           const supabase = await createClient();
 
-          const [scoreRes, hotspotRes, demoRes] = await Promise.all([
+          const [scoreRes, hotspotRes, sampleRes] = await Promise.all([
             supabase.rpc('get_area_scorecard'),
             supabase.rpc('get_hotspot_pairs'),
             supabase
@@ -151,16 +153,16 @@ Follow these rules strictly:
               )
             : allAreas;
 
-          const demoRows = demoRes.data ?? [];
-          const matchedDemoCount = queryArea
-            ? demoRows.filter((r) => r.area.toLowerCase().includes(queryArea))
+          const sampleRows = sampleRes.data ?? [];
+          const matchedSampleCount = queryArea
+            ? sampleRows.filter((r) => r.area.toLowerCase().includes(queryArea))
                 .length
-            : demoRows.length;
+            : sampleRows.length;
 
           return {
             matchedCount: matchedAreas.length,
-            includesDemoData: matchedDemoCount > 0,
-            demoCount: matchedDemoCount,
+            includesSampleData: matchedSampleCount > 0,
+            sampleCount: matchedSampleCount,
             totalCityHotspotPairs: (hotspotRes.data ?? []).length,
             areas: matchedAreas.map((row) => ({
               area: row.area,

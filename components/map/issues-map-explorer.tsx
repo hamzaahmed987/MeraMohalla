@@ -2,21 +2,21 @@
 
 import * as React from 'react';
 import dynamic from 'next/dynamic';
-import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
-  Building2,
-  CheckCircle2,
+  Crosshair,
   Flame,
-  Info,
   Layers,
-  Loader2,
-  MapPin,
-  PlusCircle,
-  Radio,
+  Moon,
+  Plus,
   RotateCcw,
-  Users,
+  Search,
+  Sun,
+  WifiOff,
+  X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type {
@@ -26,37 +26,32 @@ import type {
   IssueStatus,
 } from '@/lib/types/database';
 import {
-  CATEGORY_META,
-  DEPARTMENT_LABELS,
   ISSUE_CATEGORIES,
-  STATUS_META,
-  formatRelativeTime,
   isOpenStatus,
+  formatRelativeTime,
 } from '@/lib/constants/issues';
 import {
   computeAreaBreakdowns,
   computeDepartmentBreakdowns,
 } from '@/lib/constants/area-analytics';
-import { cn } from '@/lib/utils';
-import { InstallAppButton } from '@/components/pwa/install-app-prompt';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  formatTrackingCode,
+  getDaysOpen,
+  getHoursOpen,
+  trackCivicEvent,
+} from '@/lib/constants/tracking';
+import { useI18n } from '@/lib/i18n/context';
+import { cn } from '@/lib/utils';
+import { CategoryGlyph } from '@/components/icons/civic-glyphs';
+import { StatusStamp } from '@/components/ui/status-stamp';
+import { UrgencyTicks } from '@/components/ui/urgency-ticks';
+import { EvidencePlate } from '@/components/issues/evidence-plate';
+import { MapSkeleton } from '@/components/ui/skeleton-register';
+import { Button } from '@/components/ui/button';
 
 const KarachiLeafletMap = dynamic(() => import('./karachi-leaflet-map'), {
   ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100 text-slate-500">
-      <Loader2 className="h-6 w-6 animate-spin text-emerald-700" />
-      <p className="text-xs font-medium">Loading Karachi map tiles…</p>
-    </div>
-  ),
+  loading: () => <MapSkeleton />,
 });
 
 interface IssuesMapExplorerProps {
@@ -66,6 +61,7 @@ interface IssuesMapExplorerProps {
 }
 
 type StatusFilter = 'open' | 'all' | IssueStatus;
+type SortMode = 'newest' | 'urgent' | 'oldest' | 'confirmed';
 
 const DEPARTMENTS = [
   'police',
@@ -75,40 +71,163 @@ const DEPARTMENTS = [
   'sanitation',
 ] as const;
 
+const CACHE_KEY = 'meramohalla-cached-issues-v1';
+const PAGE_SIZE = 30;
+const EMPTY_ISSUES: IssueRow[] = [];
+const subscribeNoop = () => () => {};
+
+let cachedIssuesRaw: string | null = null;
+let cachedIssuesParsed: IssueRow[] = EMPTY_ISSUES;
+
+function readCachedIssuesSnapshot(): IssueRow[] {
+  if (typeof window === 'undefined') return EMPTY_ISSUES;
+  try {
+    const raw = window.localStorage.getItem(CACHE_KEY);
+    if (!raw) return EMPTY_ISSUES;
+    if (raw === cachedIssuesRaw) return cachedIssuesParsed;
+    const parsed = JSON.parse(raw) as IssueRow[];
+    cachedIssuesRaw = raw;
+    cachedIssuesParsed = Array.isArray(parsed) ? parsed : EMPTY_ISSUES;
+    return cachedIssuesParsed;
+  } catch {
+    return EMPTY_ISSUES;
+  }
+}
+
 export function IssuesMapExplorer({
   initialIssues,
   initialHotspots,
   fetchError,
 }: IssuesMapExplorerProps) {
-  const [issues, setIssues] = React.useState<IssueRow[]>(initialIssues);
+  const { dict } = useI18n();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  // Offline fallback cache support
+  const [liveIssues, setIssues] = React.useState<IssueRow[]>(initialIssues);
+  const cachedOfflineIssues = React.useSyncExternalStore(
+    subscribeNoop,
+    readCachedIssuesSnapshot,
+    () => EMPTY_ISSUES
+  );
+  const usingCachedOffline = Boolean(
+    fetchError && liveIssues.length === 0 && cachedOfflineIssues.length > 0
+  );
+  const issues = usingCachedOffline ? cachedOfflineIssues : liveIssues;
   const [hotspots, setHotspots] =
     React.useState<HotspotPairRow[]>(initialHotspots);
-  const [realtimeConnected, setRealtimeConnected] = React.useState(false);
 
+  // URL-synced filters
+  const [searchQuery, setSearchQuery] = React.useState(
+    () => searchParams.get('q') ?? ''
+  );
   const [categoryFilter, setCategoryFilter] = React.useState<
     'all' | IssueCategory
-  >('all');
-  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>('all');
-  const [areaFilter, setAreaFilter] = React.useState<string>('all');
-  const [departmentFilter, setDepartmentFilter] = React.useState<string>('all');
-  const [hotspotsOnly, setHotspotsOnly] = React.useState(false);
-  const [showAreaOverlays, setShowAreaOverlays] = React.useState(true);
-  const [insightsTab, setInsightsTab] = React.useState<'areas' | 'departments'>(
-    'areas'
+  >(() => {
+    const val = searchParams.get('cat');
+    return val && ISSUE_CATEGORIES.includes(val as IssueCategory)
+      ? (val as IssueCategory)
+      : 'all';
+  });
+  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>(() => {
+    const val = searchParams.get('status');
+    if (
+      val === 'open' ||
+      val === 'pending' ||
+      val === 'confirmed' ||
+      val === 'in_progress' ||
+      val === 'fixed' ||
+      val === 'rejected'
+    ) {
+      return val;
+    }
+    return 'all';
+  });
+  const [areaFilter, setAreaFilter] = React.useState<string>(
+    () => searchParams.get('area') ?? 'all'
   );
+  const [departmentFilter, setDepartmentFilter] = React.useState<string>(
+    () => searchParams.get('dept') ?? 'all'
+  );
+  const [sortMode, setSortMode] = React.useState<SortMode>(() => {
+    const val = searchParams.get('sort');
+    if (
+      val === 'urgent' ||
+      val === 'oldest' ||
+      val === 'confirmed' ||
+      val === 'newest'
+    ) {
+      return val;
+    }
+    return 'newest';
+  });
+  const [hotspotsOnly, setHotspotsOnly] = React.useState(
+    () => searchParams.get('hotspot') === '1'
+  );
+
+  // Map UI state
+  const [showAreaOverlays, setShowAreaOverlays] = React.useState(true);
+  const [nightMode, setNightMode] = React.useState(false);
+  const [mobileView, setMobileView] = React.useState<'map' | 'list'>('map');
   const [selectedIssueId, setSelectedIssueId] = React.useState<string | null>(
     null
   );
+  const [highlightedCardId, setHighlightedCardId] = React.useState<
+    string | null
+  >(null);
+  const [resetSignal, setResetSignal] = React.useState(0);
+  const [userCoords, setUserCoords] = React.useState<[number, number] | null>(
+    null
+  );
+  const [locating, setLocating] = React.useState(false);
+  const [visibleLimit, setVisibleLimit] = React.useState(PAGE_SIZE);
 
-  // Subscribe to Supabase Realtime updates on public.issues
+  const cardRefs = React.useRef<Map<string, HTMLElement>>(new Map());
+
+  // Persist successful issues to localStorage for offline fallback
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (initialIssues.length > 0 && !fetchError) {
+      try {
+        window.localStorage.setItem(CACHE_KEY, JSON.stringify(initialIssues));
+      } catch {
+        // Ignore quota errors
+      }
+    }
+  }, [initialIssues, fetchError]);
+
+  // Sync filters to URL query params (shareable, back-button friendly)
+  React.useEffect(() => {
+    const params = new URLSearchParams();
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (categoryFilter !== 'all') params.set('cat', categoryFilter);
+    if (statusFilter !== 'all') params.set('status', statusFilter);
+    if (areaFilter !== 'all') params.set('area', areaFilter);
+    if (departmentFilter !== 'all') params.set('dept', departmentFilter);
+    if (sortMode !== 'newest') params.set('sort', sortMode);
+    if (hotspotsOnly) params.set('hotspot', '1');
+
+    const queryString = params.toString();
+    const targetUrl = queryString ? `/?${queryString}` : '/';
+    router.replace(targetUrl, { scroll: false });
+  }, [
+    searchQuery,
+    categoryFilter,
+    statusFilter,
+    areaFilter,
+    departmentFilter,
+    sortMode,
+    hotspotsOnly,
+    router,
+  ]);
+
+  // Subscribe to realtime updates
   React.useEffect(() => {
     const supabase = createClient();
 
     async function refreshHotspots() {
       const { data } = await supabase.rpc('get_hotspot_pairs');
-      if (data) {
-        setHotspots(data);
-      }
+      if (data) setHotspots(data);
     }
 
     const channel = supabase
@@ -119,27 +238,24 @@ export function IssuesMapExplorer({
         (payload) => {
           if (payload.eventType === 'INSERT') {
             const inserted = payload.new as IssueRow;
-            setIssues((prev) => {
-              if (prev.some((item) => item.id === inserted.id)) return prev;
-              return [inserted, ...prev];
-            });
+            setIssues((prev) =>
+              prev.some((i) => i.id === inserted.id) ? prev : [inserted, ...prev]
+            );
           } else if (payload.eventType === 'UPDATE') {
             const updated = payload.new as IssueRow;
             setIssues((prev) =>
-              prev.map((item) => (item.id === updated.id ? updated : item))
+              prev.map((i) => (i.id === updated.id ? updated : i))
             );
           } else if (payload.eventType === 'DELETE') {
             const removed = payload.old as { id?: string };
             if (removed.id) {
-              setIssues((prev) => prev.filter((item) => item.id !== removed.id));
+              setIssues((prev) => prev.filter((i) => i.id !== removed.id));
             }
           }
           void refreshHotspots();
         }
       )
-      .subscribe((status) => {
-        setRealtimeConnected(status === 'SUBSCRIBED');
-      });
+      .subscribe();
 
     return () => {
       void supabase.removeChannel(channel);
@@ -157,38 +273,37 @@ export function IssuesMapExplorer({
 
   const hotspotCrimeIds = React.useMemo(() => {
     const set = new Set<string>();
-    for (const pair of hotspots) {
-      set.add(pair.crime_issue_id);
-    }
+    for (const pair of hotspots) set.add(pair.crime_issue_id);
     return set;
   }, [hotspots]);
 
   const areas = React.useMemo(() => {
-    const unique = new Set(issues.map((item) => item.area));
-    return Array.from(unique).sort((a, b) => a.localeCompare(b));
+    return Array.from(new Set(issues.map((i) => i.area))).sort((a, b) =>
+      a.localeCompare(b)
+    );
   }, [issues]);
 
-  // Live area & department accountability summaries
   const areaSummaries = React.useMemo(
     () => computeAreaBreakdowns(issues),
     [issues]
   );
 
-  const scopedIssuesForDepartments = React.useMemo(
-    () =>
-      areaFilter === 'all'
-        ? issues
-        : issues.filter((item) => item.area === areaFilter),
-    [issues, areaFilter]
+  const departmentSummaries = React.useMemo(
+    () => computeDepartmentBreakdowns(issues),
+    [issues]
   );
 
-  const departmentSummaries = React.useMemo(
-    () => computeDepartmentBreakdowns(scopedIssuesForDepartments),
-    [scopedIssuesForDepartments]
-  );
+  const categoryCounts = React.useMemo(() => {
+    const map = new Map<IssueCategory, number>();
+    for (const issue of issues) {
+      map.set(issue.category, (map.get(issue.category) ?? 0) + 1);
+    }
+    return map;
+  }, [issues]);
 
   const filteredIssues = React.useMemo(() => {
-    return issues.filter((issue) => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = issues.filter((issue) => {
       if (categoryFilter !== 'all' && issue.category !== categoryFilter) {
         return false;
       }
@@ -211,880 +326,885 @@ export function IssuesMapExplorer({
       if (hotspotsOnly && !hotspotIssueIds.has(issue.id)) {
         return false;
       }
+      if (q) {
+        const code = formatTrackingCode(issue.id).toLowerCase();
+        const haystack =
+          `${code} ${issue.title} ${issue.summary} ${issue.area} ${issue.department}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
       return true;
+    });
+
+    return list.sort((a, b) => {
+      if (sortMode === 'urgent') {
+        if (b.urgency !== a.urgency) return b.urgency - a.urgency;
+        return b.report_count - a.report_count;
+      }
+      if (sortMode === 'oldest') {
+        const aOpen = isOpenStatus(a.status) ? 1 : 0;
+        const bOpen = isOpenStatus(b.status) ? 1 : 0;
+        if (bOpen !== aOpen) return bOpen - aOpen;
+        return (
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        );
+      }
+      if (sortMode === 'confirmed') {
+        if (b.report_count !== a.report_count) {
+          return b.report_count - a.report_count;
+        }
+        return b.urgency - a.urgency;
+      }
+      return (
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
     });
   }, [
     issues,
+    searchQuery,
     categoryFilter,
     statusFilter,
     areaFilter,
     departmentFilter,
     hotspotsOnly,
     hotspotIssueIds,
+    sortMode,
   ]);
 
-  const stats = React.useMemo(() => {
-    let open = 0;
-    let fixed = 0;
-    let demo = 0;
-    for (const issue of issues) {
-      if (isOpenStatus(issue.status)) open += 1;
-      if (issue.status === 'fixed') fixed += 1;
-      if (issue.is_demo) demo += 1;
-    }
-    return {
-      total: issues.length,
-      open,
-      fixed,
-      demo,
-      hotspotZones: hotspotCrimeIds.size,
-    };
-  }, [issues, hotspotCrimeIds]);
+  const visibleIssues = React.useMemo(
+    () => filteredIssues.slice(0, visibleLimit),
+    [filteredIssues, visibleLimit]
+  );
+
+  const hasDemoData = React.useMemo(
+    () => issues.some((item) => item.is_demo),
+    [issues]
+  );
 
   const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
     categoryFilter !== 'all' ||
     statusFilter !== 'all' ||
     areaFilter !== 'all' ||
     departmentFilter !== 'all' ||
-    hotspotsOnly;
+    hotspotsOnly ||
+    sortMode !== 'newest';
 
   function resetFilters() {
+    setSearchQuery('');
     setCategoryFilter('all');
     setStatusFilter('all');
     setAreaFilter('all');
     setDepartmentFilter('all');
     setHotspotsOnly(false);
+    setSortMode('newest');
+    setSelectedIssueId(null);
+    setResetSignal((n) => n + 1);
   }
 
-  function handleSelectArea(areaName: string) {
-    setAreaFilter((prev) => (prev === areaName ? 'all' : areaName));
-    setSelectedIssueId(null);
+  function handleSelectPinFromMap(issueId: string) {
+    setSelectedIssueId(issueId);
+    setHighlightedCardId(issueId);
+    const el = cardRefs.current.get(issueId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    setTimeout(() => {
+      setHighlightedCardId((prev) => (prev === issueId ? null : prev));
+    }, 1250);
   }
 
-  function handleSelectDepartment(deptKey: string) {
-    setDepartmentFilter((prev) => (prev === deptKey ? 'all' : deptKey));
-    setSelectedIssueId(null);
+  function handleLocateMe() {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserCoords([pos.coords.latitude, pos.coords.longitude]);
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
   }
 
   return (
-    <div className="space-y-6">
-      {/* MeraMohalla Forest Green & Warm Orange Hero with Official Logo */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#145A34] bg-gradient-to-br from-[#06331C] via-[#0A4D2A] to-[#0D5D33] px-5 py-7 text-white shadow-md sm:px-8 sm:py-9">
-        {/* Warm orange & emerald ambient glows echoing the MeraMohalla logo swoosh */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-[#F97316]/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-[#22C55E]/15 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-1.5 bg-gradient-to-r from-[#0E8A3E] via-[#F97316] to-[#F59E0B]"
-        />
-
-        <div className="relative space-y-6">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-2xl space-y-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#FB923C]/50 bg-[#F97316]/20 px-3 py-1 text-xs font-bold text-[#FED7AA]">
-                  Karachi Civic Record · میرا محلہ
-                </span>
-                <span
-                  className={cn(
-                    'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold',
-                    realtimeConnected
-                      ? 'border-[#4ADE80]/50 bg-[#22C55E]/20 text-emerald-100'
-                      : 'border-white/20 bg-white/10 text-emerald-100'
-                  )}
-                >
-                  <Radio
-                    className={cn(
-                      'h-3 w-3 shrink-0',
-                      realtimeConnected && 'animate-pulse text-[#4ADE80]'
-                    )}
-                    aria-hidden="true"
-                  />
-                  {realtimeConnected ? 'Live map synced' : 'Connecting…'}
-                </span>
-              </div>
-
-              <div>
-                <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                  See a problem. Report it.{' '}
-                  <span className="text-[#FDBA74]">Track what happens.</span>
-                </h1>
-                <p className="mt-2.5 text-sm leading-relaxed text-[#D8EBE0] sm:text-base">
-                  Report broken roads, dead streetlights, open manholes,
-                  garbage, water/sewage leaks, and safety hazards across Karachi
-                  in Urdu, Roman Urdu, or English. See which areas have open
-                  issues, what gets resolved, and which departments owe action.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/report"
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#EA580C] px-5 text-sm font-extrabold text-white shadow-sm transition-colors duration-150 hover:bg-[#C2410C]"
-                >
-                  <PlusCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Report an Issue
-                </Link>
-                <Link
-                  href="/scorecard"
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-white/35 bg-white/10 px-5 text-sm font-bold text-white transition-colors duration-150 hover:bg-white/20"
-                >
-                  See City Stats
-                </Link>
-                <InstallAppButton variant="outline" label="Add to Home Screen" />
-              </div>
-            </div>
-
-            {/* Official MeraMohalla Crest Medallion */}
-            <div className="hidden shrink-0 lg:block">
-              <div className="rounded-3xl border-2 border-[#FB923C]/50 bg-white p-3.5 shadow-xl">
-                <Image
-                  src="/logo.png"
-                  alt="MeraMohalla — Karachi Civic Tracker Logo"
-                  width={168}
-                  height={168}
-                  priority
-                  className="h-40 w-40 object-contain"
-                />
-              </div>
-            </div>
+    <div className="space-y-0">
+      {/* Compact Headline Band + Global Search (above the fold, map immediately below) */}
+      <section className="border-b border-[var(--hairline)] bg-[var(--paper)] px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <h1 className="font-display text-[24px] font-extrabold leading-[1.12] tracking-[-0.02em] text-[var(--ink)] sm:text-[32px]">
+              {dict.home.headline}
+            </h1>
+            <p className="mt-1.5 text-[14px] leading-[1.5] text-[var(--ink-soft)] sm:text-[15px]">
+              {dict.home.subheadline}
+            </p>
           </div>
 
-          {/* Inline Live Citywide KPI Strip */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-xs">
-              <p className="text-xs font-medium text-[#D8EBE0]">Total Reports</p>
-              <p className="mt-0.5 font-mono text-2xl font-extrabold text-white">
-                {stats.total}
-              </p>
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto lg:min-w-[440px]">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search Karachi issues, areas, or tracking codes"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  trackCivicEvent('filter_used', { kind: 'search' });
+                }}
+                placeholder={dict.home.searchPlaceholder}
+                className="min-h-[44px] w-full rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] pe-9 ps-9 text-[14px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus-visible:outline-2 focus-visible:outline-[var(--ink)]"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute end-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--paper-dark)] hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
-            <div className="rounded-2xl border border-[#FB923C]/45 bg-[#F97316]/20 px-4 py-3 backdrop-blur-xs">
-              <p className="text-xs font-medium text-[#FED7AA]">Unresolved</p>
-              <p className="mt-0.5 font-mono text-2xl font-extrabold text-[#FDBA74]">
-                {stats.open}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-[#4ADE80]/45 bg-[#22C55E]/20 px-4 py-3 backdrop-blur-xs">
-              <p className="text-xs font-medium text-emerald-100">Resolved</p>
-              <p className="mt-0.5 font-mono text-2xl font-extrabold text-[#86EFAC]">
-                {stats.fixed}
-              </p>
-            </div>
+
+            <Button asChild className="shrink-0">
+              <Link href="/report">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                {dict.nav.report}
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Sticky Filter Toolbar */}
+      <section
+        aria-label="Filter civic register"
+        className="sticky top-[60px] z-30 border-b border-[var(--hairline)] bg-[var(--paper-dark)]/95 px-4 py-2.5 backdrop-blur-xs sm:px-6"
+      >
+        <div className="mx-auto max-w-[1440px] space-y-2.5">
+          {/* Category Chips (999px pill shape ONLY here + map pins) */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              aria-pressed={categoryFilter === 'all'}
+              onClick={() => {
+                setCategoryFilter('all');
+                trackCivicEvent('filter_used', { category: 'all' });
+              }}
+              className={cn(
+                'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-colors cursor-pointer',
+                categoryFilter === 'all'
+                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
+                  : 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink)] hover:border-[var(--ink)]'
+              )}
+            >
+              <span>{dict.home.allCategories}</span>
+              <span className="font-mono text-[11px] opacity-75">
+                {issues.length}
+              </span>
+            </button>
+
+            {ISSUE_CATEGORIES.map((category) => {
+              const count = categoryCounts.get(category) ?? 0;
+              const active = categoryFilter === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setCategoryFilter(active ? 'all' : category);
+                    trackCivicEvent('filter_used', { category });
+                  }}
+                  className={cn(
+                    'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors cursor-pointer',
+                    active
+                      ? 'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]'
+                      : 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink)] hover:border-[var(--ink)]'
+                  )}
+                >
+                  <CategoryGlyph
+                    category={category}
+                    className="h-3.5 w-3.5 shrink-0"
+                  />
+                  <span>{dict.categories[category]}</span>
+                  <span className="font-mono text-[11px] opacity-75">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Secondary Controls Row */}
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as StatusFilter);
+                trackCivicEvent('filter_used', { status: e.target.value });
+              }}
+              className="min-h-[38px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+            >
+              <option value="all">{dict.home.allStatuses}</option>
+              <option value="open">{dict.home.openOnly}</option>
+              <option value="pending">{dict.stamps.pending.primary}</option>
+              <option value="confirmed">{dict.stamps.confirmed.primary}</option>
+              <option value="in_progress">
+                {dict.stamps.in_progress.primary}
+              </option>
+              <option value="fixed">{dict.stamps.fixed.primary}</option>
+            </select>
+
+            <select
+              aria-label="Filter by area"
+              value={areaFilter}
+              onChange={(e) => {
+                setAreaFilter(e.target.value);
+                trackCivicEvent('filter_used', { area: e.target.value });
+              }}
+              className="min-h-[38px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+            >
+              <option value="all">{dict.home.allAreas}</option>
+              {areas.map((area) => (
+                <option key={area} value={area}>
+                  {area}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by department"
+              value={departmentFilter}
+              onChange={(e) => {
+                setDepartmentFilter(e.target.value);
+                trackCivicEvent('filter_used', { department: e.target.value });
+              }}
+              className="min-h-[38px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+            >
+              <option value="all">{dict.home.allDepartments}</option>
+              {DEPARTMENTS.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dict.departments[dept]}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort reports"
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as SortMode)}
+              className="min-h-[38px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+            >
+              <option value="newest">{dict.home.sortNewest}</option>
+              <option value="urgent">{dict.home.sortUrgent}</option>
+              <option value="oldest">{dict.home.sortOldest}</option>
+              <option value="confirmed">{dict.home.sortConfirmed}</option>
+            </select>
+
             <button
               type="button"
               aria-pressed={hotspotsOnly}
               onClick={() => setHotspotsOnly((prev) => !prev)}
               className={cn(
-                'rounded-2xl border px-4 py-3 text-left transition-colors duration-150 cursor-pointer',
+                'inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border px-3 text-[12px] font-semibold transition-colors cursor-pointer',
                 hotspotsOnly
-                  ? 'border-[#FDBA74] bg-[#EA580C]/45 ring-2 ring-[#FDBA74]'
-                  : 'border-[#FB923C]/45 bg-[#EA580C]/25 hover:bg-[#EA580C]/35'
+                  ? 'border-[var(--haldi-amber)] bg-[var(--haldi-amber)] text-[var(--paper)]'
+                  : 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink)] hover:border-[var(--haldi-amber)]'
               )}
             >
-              <p className="flex items-center gap-1 text-xs font-bold text-[#FED7AA]">
-                <Flame
-                  className="h-3.5 w-3.5 shrink-0 text-[#FDBA74]"
-                  aria-hidden="true"
-                />
-                Police + Power
-              </p>
-              <p className="mt-0.5 font-mono text-2xl font-extrabold text-white">
-                {stats.hotspotZones}{' '}
-                <span className="font-sans text-xs font-semibold text-[#FED7AA]">
-                  {stats.hotspotZones === 1 ? 'hotspot' : 'hotspots'}
-                </span>
-              </p>
+              <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{dict.home.hotspotsToggle}</span>
+              <span className="font-mono text-[11px]">
+                ({hotspotCrimeIds.size})
+              </span>
             </button>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex min-h-[38px] items-center gap-1 rounded-[4px] px-2.5 text-[12px] font-semibold text-[var(--signal-red)] underline-offset-4 hover:underline cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{dict.home.resetFilters}</span>
+              </button>
+            )}
+
+            <motion.span
+              key={filteredIssues.length}
+              initial={{ opacity: 0.4, y: -3 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.18 }}
+              className="ms-auto font-mono text-[12px] font-semibold text-[var(--ink-soft)] tabular-nums"
+            >
+              {dict.home.showingCount(filteredIssues.length, issues.length)}
+            </motion.span>
           </div>
         </div>
       </section>
 
-      {/* Demo Data Notice */}
-      {stats.demo > 0 && (
-        <div className="flex items-start gap-2.5 rounded-2xl border border-[#D5E4DA] bg-[#E6F2EA] px-4 py-3 text-xs text-[#062E1B]">
-          <Info
-            className="mt-0.5 h-4 w-4 shrink-0 text-[#0A4D2A]"
-            aria-hidden="true"
-          />
-          <p className="leading-relaxed">
-            <strong>Demo dataset active:</strong> Currently displaying{' '}
-            <strong>{stats.demo}</strong> sample Karachi issues (
-            <code className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px]">
-              is_demo = true
-            </code>
-            ) alongside live citizen reports. Crime pins are rounded to ~100 m
-            for privacy.
-          </p>
+      {/* Error / Offline Banner */}
+      {usingCachedOffline && (
+        <div
+          role="status"
+          className="border-b border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] px-4 py-2 text-[13px] text-[var(--haldi-amber-dark)]"
+        >
+          <div className="mx-auto flex max-w-[1440px] items-center gap-2">
+            <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Offline mode — showing last saved Karachi register from this
+              device.
+            </span>
+          </div>
         </div>
       )}
 
-      {/* Error State */}
-      {fetchError && (
-        <Card className="border-red-300 bg-red-50/70">
-          <CardContent className="flex items-start gap-3 p-4 text-sm text-red-950">
-            <AlertCircle
-              className="mt-0.5 h-5 w-5 shrink-0 text-red-700"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-bold">Unable to load Karachi issues</p>
-              <p className="mt-0.5 text-xs text-red-900">{fetchError}</p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Filter Bar */}
-      <div className="space-y-3 rounded-2xl border border-[#D5E4DA] bg-white p-4 shadow-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Filter by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-          >
-            <option value="all">All statuses</option>
-            <option value="open">Unresolved only</option>
-            <option value="pending">Pending</option>
-            <option value="confirmed">Confirmed</option>
-            <option value="in_progress">In Progress</option>
-            <option value="fixed">Resolved (Fixed)</option>
-          </select>
-
-          <select
-            aria-label="Filter by area"
-            value={areaFilter}
-            onChange={(e) => setAreaFilter(e.target.value)}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-          >
-            <option value="all">All Karachi areas</option>
-            {areas.map((area) => (
-              <option key={area} value={area}>
-                {area}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filter by responsible department"
-            value={departmentFilter}
-            onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-          >
-            <option value="all">All departments</option>
-            {DEPARTMENTS.map((dept) => (
-              <option key={dept} value={dept}>
-                {DEPARTMENT_LABELS[dept]}
-              </option>
-            ))}
-          </select>
-
-          <button
-            type="button"
-            aria-pressed={hotspotsOnly}
-            onClick={() => setHotspotsOnly((prev) => !prev)}
-            className={cn(
-              'inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition-colors duration-150 cursor-pointer',
-              hotspotsOnly
-                ? 'border-amber-500 bg-amber-100 text-amber-950'
-                : 'border-slate-300 bg-white text-[#0F172A] hover:bg-slate-50'
-            )}
-          >
-            <Flame className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
-            Priority: police + power
-          </button>
-
-          <button
-            type="button"
-            aria-pressed={showAreaOverlays}
-            onClick={() => setShowAreaOverlays((prev) => !prev)}
-            className={cn(
-              'inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 text-xs font-semibold transition-colors duration-150 cursor-pointer',
-              showAreaOverlays
-                ? 'border-[#0369A1] bg-sky-50 text-[#0369A1]'
-                : 'border-slate-300 bg-white text-[#0F172A] hover:bg-slate-50'
-            )}
-          >
-            <Layers className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            Area labels on map
-          </button>
-
-          {hasActiveFilters && (
-            <Button
+      {fetchError && !usingCachedOffline && (
+        <div
+          role="alert"
+          className="border-b border-[var(--signal-red)] bg-[var(--signal-red-tint)] px-4 py-3 text-[13px] text-[var(--signal-red)]"
+        >
+          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Could not load live reports right now.</span>
+            </span>
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              onClick={resetFilters}
-              className="ml-auto h-9 text-xs text-slate-600"
+              onClick={() => window.location.reload()}
+              className="min-h-[36px] rounded-[4px] border border-[var(--signal-red)] bg-[var(--paper-card)] px-3 text-[12px] font-bold text-[var(--signal-red)] hover:bg-[var(--signal-red)] hover:text-[var(--paper)] cursor-pointer"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Reset
-            </Button>
-          )}
+              Retry
+            </button>
+          </div>
         </div>
+      )}
 
-        {/* Category Chips */}
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+      {/* Mobile Map / Register List Toggle */}
+      <div className="border-b border-[var(--hairline)] bg-[var(--paper-card)] p-2 lg:hidden">
+        <div
+          role="tablist"
+          aria-label="Map or list view"
+          className="grid grid-cols-2 gap-1.5"
+        >
           <button
             type="button"
-            onClick={() => setCategoryFilter('all')}
+            role="tab"
+            aria-selected={mobileView === 'map'}
+            onClick={() => setMobileView('map')}
             className={cn(
-              'shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer',
-              categoryFilter === 'all'
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              'min-h-[44px] rounded-[4px] border text-[13px] font-bold transition-colors cursor-pointer',
+              mobileView === 'map'
+                ? 'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]'
+                : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
             )}
           >
-            All ({issues.length})
+            {dict.home.mapTab} ({filteredIssues.length})
           </button>
-          {ISSUE_CATEGORIES.map((category) => {
-            const meta = CATEGORY_META[category];
-            const count = issues.filter((i) => i.category === category).length;
-            const active = categoryFilter === category;
-            return (
-              <button
-                key={category}
-                type="button"
-                onClick={() => setCategoryFilter(category)}
-                className={cn(
-                  'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer',
-                  active
-                    ? 'border-slate-900 bg-slate-900 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                )}
-              >
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: meta.color }}
-                />
-                {meta.shortLabel}
-                <span className={active ? 'text-slate-300' : 'text-slate-400'}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobileView === 'list'}
+            onClick={() => setMobileView('list')}
+            className={cn(
+              'min-h-[44px] rounded-[4px] border text-[13px] font-bold transition-colors cursor-pointer',
+              mobileView === 'list'
+                ? 'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]'
+                : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
+            )}
+          >
+            {dict.home.listTab} ({filteredIssues.length})
+          </button>
         </div>
       </div>
 
-      {/* Main Split: Interactive Map + Synchronized Feed */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Map Panel */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-8">
-          <div className="h-[420px] w-full sm:h-[520px] lg:h-[580px]">
-            <KarachiLeafletMap
-              issues={filteredIssues}
-              areaSummaries={areaSummaries}
-              showAreaOverlays={showAreaOverlays}
-              hotspotIssueIds={hotspotIssueIds}
-              hotspotCrimeIds={hotspotCrimeIds}
-              selectedIssueId={selectedIssueId}
-              focusedArea={areaFilter}
-              onSelectIssue={setSelectedIssueId}
-              onFocusArea={(area) => setAreaFilter(area)}
-            />
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/80 px-3.5 py-2 text-[11px] text-slate-600">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-red-600" />
-                Number = Urgency (1–5)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full border-2 border-amber-500 bg-amber-100" />
-                150 m ring = Police + Power hotspot
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-600" />
-                ✓ = Resolved
-              </span>
-            </div>
-            <span className="font-medium text-slate-700">
-              Showing {filteredIssues.length} of {issues.length} pins
-            </span>
-          </div>
-        </div>
+      {/* Edge-to-Edge Live Map + Independent-Scroll Complaint Slips Split */}
+      <section
+        aria-label="Karachi live civic map and complaint slips"
+        className="border-b-2 border-[var(--ink)] bg-[var(--paper)]"
+      >
+        <div className="mx-auto grid max-w-[1440px] grid-cols-1 lg:grid-cols-12">
+          {/* Map Column */}
+          <div
+            className={cn(
+              'relative border-b border-[var(--hairline)] lg:col-span-7 lg:border-b-0 lg:border-e xl:col-span-8',
+              mobileView !== 'map' && 'hidden lg:block'
+            )}
+          >
+            <div className="relative h-[460px] w-full sm:h-[540px] lg:h-[660px]">
+              <KarachiLeafletMap
+                issues={filteredIssues}
+                areaSummaries={areaSummaries}
+                showAreaOverlays={showAreaOverlays}
+                nightMode={nightMode}
+                hotspotIssueIds={hotspotIssueIds}
+                hotspotCrimeIds={hotspotCrimeIds}
+                selectedIssueId={selectedIssueId}
+                focusedArea={areaFilter}
+                resetSignal={resetSignal}
+                userCoords={userCoords}
+                ctrlScrollHint={dict.home.ctrlScrollHint}
+                onSelectIssue={handleSelectPinFromMap}
+                onFocusArea={(area) => setAreaFilter(area)}
+              />
 
-        {/* Synchronized Issue List */}
-        <div className="flex flex-col rounded-2xl border border-slate-200 bg-white shadow-xs lg:col-span-4 lg:max-h-[622px]">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Visible Issues ({filteredIssues.length})
-            </h2>
-            <span className="text-[11px] text-slate-500">
-              Click to focus pin
-            </span>
-          </div>
+              {/* Map Action Plate (Top Right) */}
+              <div className="absolute end-3 top-3 z-[400] flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleLocateMe}
+                  disabled={locating}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.2)] hover:bg-[var(--paper-dark)] cursor-pointer"
+                >
+                  <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{locating ? '…' : dict.home.nearMe}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAreaFilter('all');
+                    setSelectedIssueId(null);
+                    setResetSignal((n) => n + 1);
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.2)] hover:bg-[var(--paper-dark)] cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{dict.home.resetView}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={nightMode}
+                  onClick={() => setNightMode((prev) => !prev)}
+                  className={cn(
+                    'inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[12px] font-semibold shadow-[2px_2px_0_rgba(26,29,26,0.2)] cursor-pointer',
+                    nightMode
+                      ? 'border-[var(--haldi-amber)] bg-[var(--ink)] text-[var(--haldi-amber)]'
+                      : 'border-[var(--ink)] bg-[var(--paper-card)] text-[var(--ink)] hover:bg-[var(--paper-dark)]'
+                  )}
+                >
+                  {nightMode ? (
+                    <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {nightMode ? dict.home.dayMap : dict.home.nightMap}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showAreaOverlays}
+                  onClick={() => setShowAreaOverlays((prev) => !prev)}
+                  className={cn(
+                    'inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[12px] font-semibold shadow-[2px_2px_0_rgba(26,29,26,0.2)] cursor-pointer',
+                    showAreaOverlays
+                      ? 'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]'
+                      : 'border-[var(--ink)] bg-[var(--paper-card)] text-[var(--ink)]'
+                  )}
+                >
+                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Areas</span>
+                </button>
+              </div>
 
-          {issues.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-              <MapPin className="h-8 w-8 text-slate-300" />
-              <p className="mt-2 text-sm font-semibold text-slate-800">
-                No issues in the database yet
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                Run{' '}
-                <code className="rounded bg-slate-100 px-1 py-0.5 font-mono">
-                  supabase/seed.sql
-                </code>{' '}
-                in your Supabase SQL Editor to load the 30 Karachi demo issues.
-              </p>
-            </div>
-          ) : filteredIssues.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-              <CheckCircle2 className="h-8 w-8 text-slate-300" />
-              <p className="mt-2 text-sm font-semibold text-slate-800">
-                No issues match these filters
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Try clearing one of your filters to see more Karachi pins.
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={resetFilters}
-                className="mt-3"
-              >
-                Reset filters
-              </Button>
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100 overflow-y-auto">
-              {filteredIssues.map((issue) => {
-                const cat = CATEGORY_META[issue.category];
-                const status = STATUS_META[issue.status];
-                const isHotspot = hotspotIssueIds.has(issue.id);
-                const isSelected = selectedIssueId === issue.id;
-
-                return (
-                  <div
-                    key={issue.id}
-                    onClick={() => setSelectedIssueId(issue.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedIssueId(issue.id);
-                      }
-                    }}
-                    className={cn(
-                      'w-full cursor-pointer p-3.5 text-left transition-colors hover:bg-slate-50',
-                      isSelected && 'bg-emerald-50/60'
-                    )}
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={cn(
-                          'inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                          cat.bgClass,
-                          cat.textClass,
-                          cat.borderClass
-                        )}
-                      >
-                        {cat.shortLabel}
-                      </span>
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                          status.bgClass,
-                          status.textClass,
-                          status.borderClass
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            'h-1.5 w-1.5 rounded-full',
-                            status.dotClass
-                          )}
-                        />
-                        {status.label}
-                      </span>
-                      {isHotspot && (
-                        <Badge
-                          variant="warning"
-                          className="px-1.5 py-0 text-[10px]"
-                        >
-                          <Flame className="h-2.5 w-2.5" />
-                          Police + Power
-                        </Badge>
-                      )}
-                    </div>
-
-                    <p className="mt-1.5 text-sm font-semibold leading-snug text-slate-900">
-                      {issue.title}
-                    </p>
-                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">
-                      {issue.summary}
-                    </p>
-
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
-                      <span className="truncate">
-                        <strong className="text-slate-700">{issue.area}</strong>{' '}
-                        · {DEPARTMENT_LABELS[issue.department] ?? issue.department}
-                      </span>
-                      <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-700">
-                        <Users className="h-3 w-3 text-slate-400" />
-                        {issue.report_count}
-                      </span>
-                    </div>
-
-                    <div className="mt-1.5 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-400">
-                        Urgency {issue.urgency}/5 ·{' '}
-                        {formatRelativeTime(issue.created_at)}
-                      </span>
-                      <Link
-                        href={`/issues/${issue.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="font-semibold text-emerald-700 hover:underline"
-                      >
-                        Details →
-                      </Link>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Area Issue Volume & Department Accountability Section */}
-      {issues.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                Karachi Area Load &amp; Department Accountability
-              </h2>
-              <p className="text-xs text-slate-600">
-                Tap any neighborhood or responsible department to filter pins on
-                the map above.
-              </p>
-            </div>
-
-            {/* Mobile Tab Switcher (Desktop shows both side-by-side) */}
-            <div
-              role="tablist"
-              aria-label="Accountability breakdown view"
-              className="grid grid-cols-2 gap-1 rounded-xl border border-slate-300 bg-white p-1 lg:hidden"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={insightsTab === 'areas'}
-                onClick={() => setInsightsTab('areas')}
-                className={cn(
-                  'min-h-[40px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
-                  insightsTab === 'areas'
-                    ? 'bg-[#0F172A] text-white'
-                    : 'text-[#334155] hover:text-[#020617]'
-                )}
-              >
-                By Area ({areaSummaries.length})
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={insightsTab === 'departments'}
-                onClick={() => setInsightsTab('departments')}
-                className={cn(
-                  'min-h-[40px] whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 cursor-pointer',
-                  insightsTab === 'departments'
-                    ? 'bg-[#0F172A] text-white'
-                    : 'text-[#334155] hover:text-[#020617]'
-                )}
-              >
-                By Department ({departmentSummaries.length})
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Areas by Open Issues + Resolved + Responsible Departments */}
-            <Card
-              className={cn(
-                'lg:col-span-7',
-                insightsTab !== 'areas' && 'hidden lg:block'
-              )}
-            >
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-emerald-700" />
-                    <CardTitle className="text-base">
-                      Issues by Area &amp; Responsible Departments
-                    </CardTitle>
-                  </div>
-                  <span className="text-xs text-slate-500">
-                    Sorted by unresolved count
+              {/* Compact Paper Legend Plate (Bottom Left) */}
+              <div className="pointer-events-none absolute bottom-3 start-3 z-[400] hidden max-w-[320px] rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)]/95 px-3 py-2 text-[11px] text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.18)] sm:block">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[var(--signal-red)]" />
+                    Danger / U5
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[var(--register-green)]" />
+                    Open
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[var(--haldi-amber)]" />
+                    Hotspot
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[var(--fixed-green)]" />
+                    Fixed
                   </span>
                 </div>
-                <CardDescription>
-                  Shows where more issues are currently open, how many have been
-                  resolved, and which departments owe action on unresolved cases.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2.5">
-                {areaSummaries.map((area) => {
-                  const isActiveArea = areaFilter === area.area;
-                  return (
-                    <div
-                      key={area.area}
-                      onClick={() => handleSelectArea(area.area)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleSelectArea(area.area);
-                        }
-                      }}
-                      className={cn(
-                        'cursor-pointer rounded-xl border p-3.5 transition-all',
-                        isActiveArea
-                          ? 'border-emerald-400 bg-emerald-50/50 ring-2 ring-emerald-500/20'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80'
-                      )}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900">
-                            {area.area}
-                          </span>
-                          <span className="text-xs text-slate-500">
-                            ({area.totalCount} total)
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 text-xs font-semibold">
-                          <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-amber-900">
-                            {area.openCount} unresolved
-                          </span>
-                          <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-emerald-800">
-                            {area.fixedCount} resolved
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Resolution Progress Bar */}
-                      <div className="mt-2.5 flex items-center gap-2">
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-amber-100">
-                          <div
-                            className="h-full rounded-full bg-emerald-600 transition-all"
-                            style={{ width: `${area.resolutionRate}%` }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-semibold text-slate-600">
-                          {area.resolutionRate}% resolved
-                        </span>
-                      </div>
-
-                      {/* Responsible Departments for Unresolved Issues */}
-                      {area.openDepartments.length > 0 ? (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-medium text-slate-500">
-                            Responsible for unresolved:
-                          </span>
-                          {area.openDepartments.map((dept) => (
-                            <button
-                              key={dept.department}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setAreaFilter(area.area);
-                                setDepartmentFilter(dept.department);
-                                setStatusFilter('open');
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-800 transition-colors hover:border-amber-300 hover:bg-amber-50 cursor-pointer"
-                            >
-                              <span>{dept.label}</span>
-                              <span className="text-amber-800">
-                                ({dept.openCount})
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="mt-2 text-[11px] font-medium text-emerald-700">
-                          All reported issues in this area have been resolved.
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
-
-            {/* Department Accountability Panel */}
-            <Card
-              className={cn(
-                'lg:col-span-5',
-                insightsTab !== 'departments' && 'hidden lg:block'
-              )}
-            >
-              <CardHeader className="pb-3">
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-4 w-4 text-emerald-700" />
-                  <CardTitle className="text-base">
-                    Department Accountability
-                  </CardTitle>
-                </div>
-                <CardDescription>
-                  {areaFilter === 'all'
-                    ? 'Departments with unresolved vs resolved issues across Karachi. Click to filter pins.'
-                    : `Responsible departments in ${areaFilter}. Click to filter pins.`}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {departmentSummaries.map((dept) => {
-                  const isSelectedDept = departmentFilter === dept.department;
-                  return (
-                    <div
-                      key={dept.department}
-                      onClick={() => handleSelectDepartment(dept.department)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleSelectDepartment(dept.department);
-                        }
-                      }}
-                      className={cn(
-                        'cursor-pointer rounded-xl border p-3.5 transition-all space-y-2',
-                        isSelectedDept
-                          ? 'border-emerald-400 bg-emerald-50/50 ring-2 ring-emerald-500/20'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/80'
-                      )}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-slate-900">
-                          {dept.label}
-                        </span>
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold">
-                          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-950">
-                            {dept.openCount} open
-                          </span>
-                          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">
-                            {dept.fixedCount} fixed
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-amber-100">
-                          <div
-                            className="h-full rounded-full bg-emerald-600 transition-all"
-                            style={{ width: `${dept.resolutionRate}%` }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-semibold text-slate-600">
-                          {dept.resolutionRate}% solved
-                        </span>
-                      </div>
-
-                      {dept.urgentOpenCount > 0 && (
-                        <p className="text-[11px] font-semibold text-red-700">
-                          {dept.urgentOpenCount} high-urgency (4–5){' '}
-                          {dept.urgentOpenCount === 1 ? 'issue' : 'issues'}{' '}
-                          awaiting action
-                        </p>
-                      )}
-
-                      {dept.topOpenAreas.length > 0 ? (
-                        <p className="text-[11px] leading-relaxed text-slate-600">
-                          Pending in:{' '}
-                          <strong className="text-slate-800">
-                            {dept.topOpenAreas
-                              .map((a) => `${a.area} (${a.count})`)
-                              .join(', ')}
-                          </strong>
-                        </p>
-                      ) : (
-                        <p className="text-[11px] font-medium text-emerald-700">
-                          No open backlog in this view.
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </div>
-        </section>
+
+          {/* Independent-Scroll Register Complaint Slips Column */}
+          <div
+            className={cn(
+              'flex flex-col bg-[var(--paper)] lg:col-span-5 lg:max-h-[660px] xl:col-span-4',
+              mobileView !== 'list' && 'hidden lg:flex'
+            )}
+          >
+            {filteredIssues.length === 0 ? (
+              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+                <div className="paper-hatch flex h-24 w-full max-w-[260px] items-center justify-center rounded-[4px] border border-[var(--hairline)]">
+                  <CategoryGlyph
+                    category="other"
+                    className="h-10 w-10 text-[var(--ink-muted)]"
+                  />
+                </div>
+                <h2 className="mt-4 font-display text-[18px] font-bold text-[var(--ink)]">
+                  {dict.home.emptyTitle}
+                </h2>
+                <p className="mt-1 max-w-xs text-[14px] text-[var(--ink-soft)]">
+                  {dict.home.emptyBody}
+                </p>
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-4"
+                    onClick={resetFilters}
+                  >
+                    {dict.home.resetFilters}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
+                <AnimatePresence mode="popLayout">
+                  {visibleIssues.map((issue) => {
+                    const code = formatTrackingCode(issue.id);
+                    const days = getDaysOpen(
+                      issue.created_at,
+                      issue.resolved_at
+                    );
+                    const hours = getHoursOpen(
+                      issue.created_at,
+                      issue.resolved_at
+                    );
+                    const isFixed = issue.status === 'fixed';
+                    const isSelected = selectedIssueId === issue.id;
+                    const isSweeping = highlightedCardId === issue.id;
+                    const isHotspot = hotspotIssueIds.has(issue.id);
+                    const deptLabel =
+                      dict.departments[issue.department] ?? issue.department;
+
+                    return (
+                      <motion.article
+                        key={issue.id}
+                        layout
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.98 }}
+                        transition={{
+                          duration: 0.22,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        ref={(el) => {
+                          if (el) cardRefs.current.set(issue.id, el);
+                          else cardRefs.current.delete(issue.id);
+                        }}
+                        className={cn(
+                          'register-card group relative rounded-[4px] border bg-[var(--paper-card)] p-3.5 shadow-[2px_2px_0_rgba(26,29,26,0.12)]',
+                          isSelected
+                            ? 'border-[var(--register-green)] ring-1 ring-[var(--register-green)]'
+                            : 'border-[var(--hairline)]',
+                          isSweeping && 'animate-paper-sweep'
+                        )}
+                      >
+                        {/* Overlapping Rubber Status Stamp (top-right) */}
+                        <div className="pointer-events-none absolute -top-2 end-2.5 z-10">
+                          <StatusStamp
+                            status={issue.status}
+                            size="sm"
+                            animateIn={
+                              issue.status === 'confirmed' ||
+                              issue.status === 'fixed'
+                            }
+                          />
+                        </div>
+
+                        {/* Top Meta Line: Tracking Code + Category + Time */}
+                        <div className="flex items-center gap-2 pe-24 font-mono text-[11px] text-[var(--ink-muted)]">
+                          <span className="font-bold text-[var(--register-green)]">
+                            {code}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 font-sans font-semibold text-[var(--ink-soft)]">
+                            <CategoryGlyph
+                              category={issue.category}
+                              className="h-3.5 w-3.5 shrink-0"
+                            />
+                            {dict.categories[issue.category]}
+                          </span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatRelativeTime(issue.created_at)}</span>
+                        </div>
+
+                        {/* Clickable Slip Link (strictly NO nested interactive elements) */}
+                        <Link
+                          href={`/issues/${code}`}
+                          className="mt-2 block focus-visible:outline-2 focus-visible:outline-[var(--ink)]"
+                        >
+                          <h2 className="font-display text-[16px] font-bold leading-snug text-[var(--ink)] group-hover:text-[var(--register-green)]">
+                            {issue.title}
+                          </h2>
+                          <p className="mt-1 line-clamp-2 text-[13px] leading-[1.5] text-[var(--ink-soft)]">
+                            {issue.summary}
+                          </p>
+
+                          <div className="mt-2.5">
+                            <EvidencePlate
+                              category={issue.category}
+                              area={issue.area}
+                              createdAt={issue.created_at}
+                              trackingCode={code}
+                              compact
+                            />
+                          </div>
+                        </Link>
+
+                        {/* Register Ledger Footer Strip */}
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] pt-2 text-[12px]">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-[var(--ink)]">
+                              {issue.area}{' '}
+                              <span className="font-normal text-[var(--ink-muted)]">
+                                · {deptLabel}
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[var(--ink-soft)]">
+                              {dict.home.confirmationsLabel(issue.report_count)}
+                              {isHotspot && (
+                                <span className="ms-1.5 font-semibold text-[var(--haldi-amber-dark)]">
+                                  · Police+Power
+                                </span>
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="flex flex-col items-end gap-1">
+                            <UrgencyTicks urgency={issue.urgency} />
+                            <span
+                              className={cn(
+                                'font-mono text-[11px] font-semibold tabular-nums',
+                                isFixed
+                                  ? 'text-[var(--fixed-green)]'
+                                  : days >= 14
+                                    ? 'text-[var(--signal-red)]'
+                                    : days >= 7
+                                      ? 'text-[var(--haldi-amber-dark)]'
+                                      : 'text-[var(--ink-muted)]'
+                              )}
+                            >
+                              {isFixed
+                                ? dict.home.resolvedInLabel(days, hours)
+                                : dict.home.daysOpenLabel(days, hours)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Secondary Focus Pin Action (sibling, not nested inside Link) */}
+                        <div className="mt-2 flex items-center justify-between border-t border-dashed border-[var(--hairline)] pt-1.5 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedIssueId(issue.id);
+                              setMobileView('map');
+                            }}
+                            className="font-mono font-semibold text-[var(--ink-soft)] underline-offset-4 hover:text-[var(--register-green)] hover:underline cursor-pointer"
+                          >
+                            Show on map
+                          </button>
+                          <Link
+                            href={`/issues/${code}`}
+                            className="font-mono font-semibold text-[var(--register-green)] underline-offset-4 hover:underline"
+                          >
+                            Open slip →
+                          </Link>
+                        </div>
+                      </motion.article>
+                    );
+                  })}
+                </AnimatePresence>
+
+                {filteredIssues.length > visibleLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
+                    className="min-h-[44px] w-full rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] text-[13px] font-bold text-[var(--ink)] hover:bg-[var(--paper-dark)] cursor-pointer"
+                  >
+                    Load more slips ({filteredIssues.length - visibleLimit}{' '}
+                    remaining)
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Plain Citizen Sample Notice (zero developer terms) */}
+      {hasDemoData && (
+        <div className="border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2 text-center text-[12px] text-[var(--ink-soft)]">
+          {dict.home.sampleNotice}
+        </div>
       )}
 
-      {/* MeraMohalla Green & Orange "How It Works" 3-Step Civic Strip */}
-      <section className="rounded-3xl border border-[#D5E4DA] bg-white p-6 shadow-xs sm:p-7">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-extrabold tracking-tight text-[#062E1B]">
-              How MeraMohalla works
-            </h2>
-            <p className="mt-0.5 text-sm text-[#3F584A]">
-              Built for Karachi residents — clear evidence, community
-              verification, and public accountability.
-            </p>
+      {/* Mohalla Scorecard & Departments Strip (Single Appearance — No Triple Repetition) */}
+      <section className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[var(--ink)] pb-3">
+            <div>
+              <h2 className="font-display text-[21px] font-extrabold text-[var(--ink)] sm:text-[26px]">
+                {dict.home.scorecardHeading}
+              </h2>
+              <p className="mt-0.5 text-[14px] text-[var(--ink-soft)]">
+                {dict.home.scorecardSub}
+              </p>
+            </div>
+            <Link
+              href="/scorecard"
+              className="font-mono text-[13px] font-bold text-[var(--register-green)] underline-offset-4 hover:underline"
+            >
+              {dict.home.fullScorecardLink}
+            </Link>
           </div>
-          <Link
-            href="/report"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#EA580C] px-4 text-xs font-extrabold text-white transition-colors hover:bg-[#C2410C]"
-          >
-            Submit a report →
-          </Link>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            {/* Top Areas by Open Issues */}
+            <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+              <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5">
+                <h3 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
+                  Areas by Open Workload
+                </h3>
+                <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                  OPEN / FIXED
+                </span>
+              </div>
+              <div className="divide-y divide-[var(--hairline)]">
+                {areaSummaries.slice(0, 6).map((area) => (
+                  <button
+                    key={area.area}
+                    type="button"
+                    onClick={() => {
+                      setAreaFilter(area.area);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[var(--paper-dark)]/60 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-bold text-[var(--ink)]">
+                        {area.area}
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--ink-muted)]">
+                        {area.openDepartments
+                          .slice(0, 2)
+                          .map((d) => `${d.label} (${d.openCount})`)
+                          .join(' · ') || 'All issues resolved'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 font-mono text-[13px] tabular-nums">
+                      <span
+                        className={cn(
+                          'font-bold',
+                          area.openCount >= 3
+                            ? 'text-[var(--signal-red)]'
+                            : area.openCount > 0
+                              ? 'text-[var(--haldi-amber-dark)]'
+                              : 'text-[var(--fixed-green)]'
+                        )}
+                      >
+                        {area.openCount} open
+                      </span>
+                      <span className="text-[var(--ink-muted)]">/</span>
+                      <span className="text-[var(--fixed-green)]">
+                        {area.fixedCount} fixed
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Departments with Median Days-to-Fix */}
+            <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+              <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5">
+                <h3 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
+                  Department Queue &amp; Median Fix Time
+                </h3>
+                <span className="font-mono text-[11px] text-[var(--ink-muted)]">
+                  OPEN · MEDIAN
+                </span>
+              </div>
+              <div className="divide-y divide-[var(--hairline)]">
+                {departmentSummaries.map((dept) => (
+                  <button
+                    key={dept.department}
+                    type="button"
+                    onClick={() => {
+                      setDepartmentFilter(dept.department);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[var(--paper-dark)]/60 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-bold text-[var(--ink)]">
+                        {dict.departments[dept.department] ?? dept.label}
+                      </p>
+                      <p className="truncate text-[12px] text-[var(--ink-muted)]">
+                        {dept.fixedCount} fixed · oldest open{' '}
+                        {dept.oldestOpenDays}d
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 font-mono text-[13px] tabular-nums">
+                      <span
+                        className={cn(
+                          'font-bold',
+                          dept.openCount > 0
+                            ? 'text-[var(--haldi-amber-dark)]'
+                            : 'text-[var(--fixed-green)]'
+                        )}
+                      >
+                        {dept.openCount} open
+                      </span>
+                      <span className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 text-[11px] text-[var(--ink-soft)]">
+                        {dept.medianDaysToFix !== null
+                          ? `${dept.medianDaysToFix}d med`
+                          : '—'}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rounded-2xl border border-[#D5E4DA] bg-[#F4F8F4] p-4">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0A4D2A] font-mono text-sm font-extrabold text-[#FDBA74]">
-              1
-            </span>
-            <h3 className="mt-3 text-sm font-extrabold text-[#062E1B]">
-              Report in Urdu, Roman Urdu, or English
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#3F584A]">
-              Drop a pin in Karachi, describe the problem naturally, and attach
-              an optional private photo. AI strips personal info and links
-              duplicates within 200 m.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-orange-200 bg-[#FFF4E8] p-4">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#EA580C] font-mono text-sm font-extrabold text-white">
-              2
-            </span>
-            <h3 className="mt-3 text-sm font-extrabold text-[#062E1B]">
-              Neighbours confirm what they see
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#3F584A]">
-              Nearby citizens verify open issues with one tap. At 3
-              confirmations, an issue is automatically upgraded to Confirmed and
-              rises in the priority queue.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-[#D5E4DA] bg-[#F4F8F4] p-4">
-            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#0E8A3E] font-mono text-sm font-extrabold text-white">
-              3
-            </span>
-            <h3 className="mt-3 text-sm font-extrabold text-[#062E1B]">
-              Public record until fixed
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-[#3F584A]">
-              Every department status update and official note is logged to a
-              public timeline and reflected live on the map and Karachi City
-              Stats scorecard.
-            </p>
-          </div>
+        {/* Kaise Kaam Karta Hai — 3 Numbered Register Entries */}
+        <div className="border-t border-[var(--hairline)] pt-8">
+          <h2 className="font-display text-[21px] font-extrabold text-[var(--ink)]">
+            {dict.home.howHeading}
+          </h2>
+          <ol className="mt-4 grid gap-4 md:grid-cols-3">
+            {dict.home.steps.map((step, idx) => (
+              <li
+                key={step.title}
+                className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[2px_2px_0_rgba(26,29,26,0.12)]"
+              >
+                <span className="font-mono text-[12px] font-bold text-[var(--register-green)]">
+                  0{idx + 1} / REGISTER ENTRY
+                </span>
+                <h3 className="mt-1 font-display text-[17px] font-bold leading-snug text-[var(--ink)]">
+                  {step.title}
+                </h3>
+                <p className="mt-1.5 text-[14px] leading-[1.55] text-[var(--ink-soft)]">
+                  {step.body}
+                </p>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
     </div>

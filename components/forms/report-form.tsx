@@ -3,51 +3,66 @@
 import * as React from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
   Camera,
+  Check,
   CheckCircle2,
-  Clock,
+  Copy,
   Crosshair,
-  ExternalLink,
   Loader2,
-  Lock,
-  MapPin,
+  Mic,
+  MicOff,
+  PhoneCall,
   RefreshCw,
   Send,
+  Share2,
   ShieldAlert,
-  Sparkles,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { AuthContext } from '@/lib/supabase/auth';
-import type { IssueRow, ReportRow } from '@/lib/types/database';
+import type {
+  IssueCategory,
+  IssueRow,
+  ReportRow,
+} from '@/lib/types/database';
+
+interface NearbyIssueMatch {
+  id: string;
+  title: string;
+  status: string;
+  report_count: number;
+  distance_m: number;
+}
 import {
-  CATEGORY_META,
   DEPARTMENT_LABELS,
+  ISSUE_CATEGORIES,
   KARACHI_BOUNDS,
-  formatRelativeTime,
 } from '@/lib/constants/issues';
 import { resolveKarachiArea } from '@/lib/constants/karachi-areas';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  formatTrackingCode,
+  trackCivicEvent,
+} from '@/lib/constants/tracking';
+import { useI18n } from '@/lib/i18n/context';
+import {
+  InstallAppButton,
+  usePwaInstall,
+} from '@/components/pwa/install-app-prompt';
+import { CategoryGlyph } from '@/components/icons/civic-glyphs';
+import { StatusStamp } from '@/components/ui/status-stamp';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
 const LocationPickerMap = dynamic(() => import('./location-picker-map'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-slate-100 text-slate-500">
-      <Loader2 className="h-5 w-5 animate-spin text-emerald-700" />
-      <span className="text-xs">Loading Karachi location picker…</span>
+    <div className="paper-skeleton flex h-full w-full items-center justify-center text-[12px] font-mono text-[var(--ink-muted)]">
+      Loading Karachi map…
     </div>
   ),
 });
@@ -62,6 +77,8 @@ const LOCATION_PRESETS = [
   { label: 'Korangi', lat: 24.8323, lng: 67.1312 },
 ] as const;
 
+const DRAFT_KEY = 'meramohalla-report-draft-v1';
+const MY_REPORTS_KEY = 'meramohalla-my-reports-v1';
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const ACCEPTED_TYPES = [
   'image/jpeg',
@@ -80,129 +97,233 @@ interface SubmissionOutcome {
   photoUploaded?: boolean;
 }
 
+interface StoredSlipRecord {
+  code: string;
+  issueId: string;
+  title: string;
+  area: string;
+  department: string;
+  createdAt: string;
+}
+
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+function getSpeechRecognitionCtor():
+  | (new () => SpeechRecognitionLike)
+  | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as Window & {
+    SpeechRecognition?: new () => SpeechRecognitionLike;
+    webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+  };
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+}
+
 interface ReportFormProps {
   initialAuth: AuthContext | null;
   initialReports: ReportRow[];
 }
 
 export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
-  const router = useRouter();
+  const { dict, locale } = useI18n();
+  const { markReportSubmitted } = usePwaInstall();
+
   const [auth, setAuth] = React.useState<AuthContext | null>(initialAuth);
   const [reports, setReports] = React.useState<ReportRow[]>(initialReports);
 
-  const [signingIn, setSigningIn] = React.useState(false);
-  const [rawText, setRawText] = React.useState('');
+  // 3-step parchi state
+  const [step, setStep] = React.useState<1 | 2 | 3>(1);
+  const [category, setCategory] = React.useState<IssueCategory | null>(null);
+  const [photo, setPhoto] = React.useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = React.useState<string | null>(
+    null
+  );
+  const [photoError, setPhotoError] = React.useState<string | null>(null);
+
   const [coords, setCoords] = React.useState<{ lat: number; lng: number }>({
     lat: 24.9205,
     lng: 67.0932,
   });
+  const [landmark, setLandmark] = React.useState('');
   const [locating, setLocating] = React.useState(false);
   const [locationError, setLocationError] = React.useState<string | null>(null);
 
-  const [photo, setPhoto] = React.useState<File | null>(null);
-  const [photoError, setPhotoError] = React.useState<string | null>(null);
-  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
-
-  const [submitting, setSubmitting] = React.useState(false);
-  const [textFieldError, setTextFieldError] = React.useState<string | null>(
-    null
+  // Live 200m duplicate check
+  const [nearbyMatches, setNearbyMatches] = React.useState<NearbyIssueMatch[]>(
+    []
   );
+  const [confirmingNearbyId, setConfirmingNearbyId] = React.useState<
+    string | null
+  >(null);
+  const [confirmedNearbyCode, setConfirmedNearbyCode] = React.useState<
+    string | null
+  >(null);
+
+  // Step 3 details
+  const [description, setDescription] = React.useState('');
+  const [urgency, setUrgency] = React.useState<number>(3);
+  const [listening, setListening] = React.useState(false);
+  const recognitionRef = React.useRef<SpeechRecognitionLike | null>(null);
+
+  // Validation & submission
+  const [stepError, setStepError] = React.useState<string | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
   const [outcome, setOutcome] = React.useState<SubmissionOutcome | null>(null);
   const [retryingId, setRetryingId] = React.useState<string | null>(null);
-  const errorSummaryRef = React.useRef<HTMLDivElement | null>(null);
+  const [copiedLink, setCopiedLink] = React.useState(false);
+  const [draftNotice, setDraftNotice] = React.useState(false);
 
-  function validateRawText(value: string): string | null {
-    const trimmed = value.trim();
-    if (trimmed.length < 10) {
-      return 'Please describe the issue in at least 10 characters.';
-    }
-    if (trimmed.length > 1000) {
-      return 'Description must be 1000 characters or fewer.';
-    }
-    return null;
-  }
-
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const detectedArea = React.useMemo(
-    () => resolveKarachiArea(coords.lat, coords.lng, rawText),
-    [coords.lat, coords.lng, rawText]
+    () => resolveKarachiArea(coords.lat, coords.lng),
+    [coords.lat, coords.lng]
   );
 
-  async function refreshOwnReports() {
-    const supabase = createClient();
-    const { data } = await supabase
-      .from('reports')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(20);
-    if (data) {
-      setReports(data);
-    }
-  }
+  const speechSupported = React.useSyncExternalStore(
+    () => () => {},
+    () => Boolean(getSpeechRecognitionCtor()),
+    () => false
+  );
 
-  async function handleQuickAnonymousSignIn() {
-    setSigningIn(true);
-    setSubmitError(null);
-    try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInAnonymously();
-      if (error) {
-        throw new Error(error.message);
-      }
-      const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
-      const mePayload = (await meRes.json()) as { user: AuthContext | null };
-      if (!mePayload.user) {
-        throw new Error('Signed in, but could not verify session on server.');
-      }
-      setAuth(mePayload.user);
-      await refreshOwnReports();
-      router.refresh();
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Anonymous sign-in failed.'
-      );
-    } finally {
-      setSigningIn(false);
-    }
-  }
+  const isCrimeCategory = category === 'snatching' || category === 'theft';
 
-  function handleUseGps() {
-    setLocationError(null);
-    if (!navigator.geolocation) {
-      setLocationError('Geolocation is not supported by your browser.');
-      return;
-    }
-
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        const inKarachi =
-          latitude >= KARACHI_BOUNDS.minLat &&
-          latitude <= KARACHI_BOUNDS.maxLat &&
-          longitude >= KARACHI_BOUNDS.minLng &&
-          longitude <= KARACHI_BOUNDS.maxLng;
-
-        if (!inKarachi) {
-          setLocationError(
-            'Your current GPS position is outside Karachi. Please tap a spot on the Karachi map or pick a neighborhood preset.'
-          );
-        } else {
-          setCoords({
-            lat: Number(latitude.toFixed(5)),
-            lng: Number(longitude.toFixed(5)),
-          });
+  // Fire analytics & restore saved draft safely after mount
+  React.useEffect(() => {
+    trackCivicEvent('report_started');
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem(DRAFT_KEY);
+        if (!saved) return;
+        const parsed = JSON.parse(saved) as {
+          category?: IssueCategory | null;
+          landmark?: string;
+          description?: string;
+          urgency?: number;
+          coords?: { lat: number; lng: number };
+        };
+        if (parsed.category && ISSUE_CATEGORIES.includes(parsed.category)) {
+          setCategory(parsed.category);
         }
-        setLocating(false);
-      },
-      (err) => {
-        setLocationError(
-          err.message || 'Unable to get your location. Tap the map to place a pin.'
+        if (parsed.landmark) setLandmark(parsed.landmark);
+        if (parsed.description) setDescription(parsed.description);
+        if (parsed.urgency && parsed.urgency >= 1 && parsed.urgency <= 5) {
+          setUrgency(parsed.urgency);
+        }
+        if (parsed.coords?.lat && parsed.coords?.lng) {
+          setCoords(parsed.coords);
+        }
+        if (parsed.category || parsed.description || parsed.landmark) {
+          setDraftNotice(true);
+        }
+      } catch {
+        // Ignore draft parse errors
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Autosave draft whenever fields change
+  React.useEffect(() => {
+    if (outcome) return;
+    try {
+      if (category || description.trim() || landmark.trim()) {
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ category, landmark, description, urgency, coords })
         );
-        setLocating(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [category, landmark, description, urgency, coords, outcome]);
+
+  // Clean up object URL on unmount or when preview URL changes
+  React.useEffect(() => {
+    return () => {
+      if (photoPreviewUrl) {
+        URL.revokeObjectURL(photoPreviewUrl);
+      }
+    };
+  }, [photoPreviewUrl]);
+
+  // Live 200m nearby duplicate check when on Step 2
+  React.useEffect(() => {
+    if (step !== 2 || !category) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/issues/nearby?lat=${coords.lat}&lng=${coords.lng}&category=${category}`
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { nearby?: NearbyIssueMatch[] };
+        if (active) {
+          setNearbyMatches(data.nearby ?? []);
+        }
+      } catch {
+        // Non-blocking duplicate lookup
+      }
+    }, 400);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [step, category, coords.lat, coords.lng]);
+
+  /**
+   * Ensures a silent anonymous citizen session exists before hitting write APIs.
+   * Zero login wall for residents.
+   */
+  async function ensureGuestSession(): Promise<boolean> {
+    if (auth) return true;
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.signInAnonymously();
+    if (error || !data.user) {
+      return false;
+    }
+    setAuth({
+      userId: data.user.id,
+      email: null,
+      isAnonymous: true,
+      role: 'citizen',
+      department: null,
+    });
+    return true;
+  }
+
+  function saveSlipToDevice(issue: IssueRow) {
+    try {
+      const code = formatTrackingCode(issue.id);
+      const existingRaw = window.localStorage.getItem(MY_REPORTS_KEY);
+      const existing: StoredSlipRecord[] = existingRaw
+        ? (JSON.parse(existingRaw) as StoredSlipRecord[])
+        : [];
+      const next: StoredSlipRecord[] = [
+        {
+          code,
+          issueId: issue.id,
+          title: issue.title,
+          area: issue.area,
+          department: issue.department,
+          createdAt: issue.created_at,
+        },
+        ...existing.filter((item) => item.issueId !== issue.id),
+      ].slice(0, 20);
+      window.localStorage.setItem(MY_REPORTS_KEY, JSON.stringify(next));
+    } catch {
+      // Non-blocking
+    }
   }
 
   function handlePhotoChange(event: React.ChangeEvent<HTMLInputElement>) {
@@ -210,52 +331,175 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
     const file = event.target.files?.[0] ?? null;
     if (!file) {
       setPhoto(null);
+      setPhotoPreviewUrl(null);
       return;
     }
     if (!ACCEPTED_TYPES.includes(file.type)) {
-      setPhotoError('Please choose a JPEG, PNG, WebP, or HEIC image.');
+      setPhotoError('Sirf JPEG, PNG, WebP, ya HEIC tasveer lagayein.');
       setPhoto(null);
+      setPhotoPreviewUrl(null);
       return;
     }
     if (file.size > MAX_PHOTO_BYTES) {
-      setPhotoError('Image must be 5 MB or smaller.');
+      setPhotoError('Photo 5 MB se kam honi chahiye.');
       setPhoto(null);
+      setPhotoPreviewUrl(null);
       return;
     }
     setPhoto(file);
+    setPhotoPreviewUrl(URL.createObjectURL(file));
   }
 
-  function clearPhoto() {
-    setPhoto(null);
-    setPhotoError(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+  function handleUseCurrentLocation() {
+    setLocationError(null);
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationError('Aapke browser mein location service available nahi.');
+      return;
     }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = Number(position.coords.latitude.toFixed(6));
+        const lng = Number(position.coords.longitude.toFixed(6));
+        setLocating(false);
+        if (
+          lat < KARACHI_BOUNDS.minLat ||
+          lat > KARACHI_BOUNDS.maxLat ||
+          lng < KARACHI_BOUNDS.minLng ||
+          lng > KARACHI_BOUNDS.maxLng
+        ) {
+          setLocationError(
+            'Aapki location Karachi se bahar dikh rahi hai — naqshay par Karachi ka ilaka chunein.'
+          );
+          return;
+        }
+        setCoords({ lat, lng });
+      },
+      () => {
+        setLocating(false);
+        setLocationError(
+          'Location nahi mil saki — naqshay par tap kar ke pin set karein.'
+        );
+      },
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  }
+
+  async function handleConfirmNearby(match: NearbyIssueMatch) {
+    setConfirmingNearbyId(match.id);
+    setStepError(null);
+    try {
+      const ready = await ensureGuestSession();
+      if (!ready) {
+        setStepError(
+          'Unable to start a guest session right now. Please sign in or try again.'
+        );
+        return;
+      }
+      const res = await fetch(`/api/issues/${match.id}/confirm`, {
+        method: 'POST',
+      });
+      if (res.ok || res.status === 409) {
+        trackCivicEvent('confirm_clicked', { source: 'nearby_dedupe' });
+        setConfirmedNearbyCode(formatTrackingCode(match.id));
+        try {
+          window.localStorage.removeItem(DRAFT_KEY);
+        } catch {
+          // Ignore
+        }
+      } else {
+        const payload = (await res.json()) as { error?: string };
+        setStepError(payload.error ?? 'Could not confirm this nearby report.');
+      }
+    } finally {
+      setConfirmingNearbyId(null);
+    }
+  }
+
+  function toggleVoiceInput() {
+    if (listening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListening(false);
+      return;
+    }
+    const Ctor = getSpeechRecognitionCtor();
+    if (!Ctor) return;
+
+    const recognition = new Ctor();
+    recognition.lang = locale === 'ur' ? 'ur-PK' : 'en-PK';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript ?? '';
+      if (transcript.trim()) {
+        setDescription((prev) =>
+          prev.trim() ? `${prev.trim()} ${transcript.trim()}` : transcript.trim()
+        );
+      }
+    };
+    recognition.onerror = () => setListening(false);
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    setListening(true);
+    recognition.start();
+  }
+
+  function goToStep2() {
+    if (!category) {
+      setStepError('Pehle maslay ki qisam (category) chunein.');
+      return;
+    }
+    setStepError(null);
+    setStep(2);
+  }
+
+  function goToStep3() {
+    setStepError(null);
+    setStep(3);
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setSubmitError(null);
-    setOutcome(null);
+    setStepError(null);
 
-    const trimmed = rawText.trim();
-    const validationError = validateRawText(trimmed);
-    if (validationError) {
-      setTextFieldError(validationError);
-      setSubmitError(validationError);
-      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+    if (!category) {
+      setStep(1);
+      setStepError('Pehle maslay ki qisam chunein.');
       return;
     }
-    setTextFieldError(null);
+
+    const trimmedDesc = description.trim();
+    if (trimmedDesc.length < 10) {
+      setStepError('Kam az kam 10 haroof mein tafseel likhein.');
+      return;
+    }
 
     setSubmitting(true);
     try {
+      const sessionReady = await ensureGuestSession();
+      if (!sessionReady) {
+        setSubmitError(
+          'Guest reporting session could not start right now. Please sign in once and try again.'
+        );
+        return;
+      }
+
+      // Build clear bilingual report text including selected category, landmark, and urgency note
+      const categoryLabel = dict.categories[category];
+      const parts = [
+        `[${categoryLabel} | Urgency ${urgency}/5]`,
+        landmark.trim() ? `Landmark: ${landmark.trim()}.` : '',
+        trimmedDesc,
+      ].filter(Boolean);
+      const composedText = parts.join(' ').slice(0, 1000);
+
       const formData = new FormData();
-      formData.append('rawText', trimmed);
-      formData.append('lat', String(coords.lat));
-      formData.append('lng', String(coords.lng));
+      formData.set('rawText', composedText);
+      formData.set('lat', String(coords.lat));
+      formData.set('lng', String(coords.lng));
       if (photo) {
-        formData.append('photo', photo);
+        formData.set('photo', photo);
       }
 
       const response = await fetch('/api/reports', {
@@ -263,585 +507,897 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
         body: formData,
       });
 
-      const payload = (await response.json()) as Partial<SubmissionOutcome> & {
-        error?: string | null;
+      const payload = (await response.json()) as SubmissionOutcome & {
+        error?: string;
       };
 
       if (!response.ok && response.status !== 202) {
-        throw new Error(payload.error ?? 'Failed to submit report.');
+        setSubmitError(
+          payload.error ?? 'Report darj nahi ho saki. Dobara koshish karein.'
+        );
+        return;
       }
 
-      setOutcome({
-        reportId: payload.reportId ?? '',
-        triageState: payload.triageState ?? 'pending_triage',
-        linkedToExisting: Boolean(payload.linkedToExisting),
-        issue: payload.issue ?? null,
-        error: payload.error ?? null,
-        photoUploaded: payload.photoUploaded,
+      setOutcome(payload);
+      markReportSubmitted();
+      trackCivicEvent('report_submitted', {
+        category,
+        urgency,
+        triageState: payload.triageState,
       });
 
-      if (payload.triageState === 'triaged') {
-        setRawText('');
-        clearPhoto();
+      if (payload.issue) {
+        saveSlipToDevice(payload.issue);
       }
 
-      await refreshOwnReports();
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Unable to submit report.'
-      );
+      try {
+        window.localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // Ignore
+      }
+      setDraftNotice(false);
+    } catch {
+      setSubmitError('Network error — internet check kar ke dobara bhejein.');
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleRetryTriage(reportId: string) {
+  async function handleRetryPending(reportId: string) {
     setRetryingId(reportId);
     setSubmitError(null);
     try {
-      const response = await fetch(`/api/reports/${reportId}/retry`, {
+      const res = await fetch(`/api/reports/${reportId}/retry`, {
         method: 'POST',
       });
-      const payload = (await response.json()) as Partial<SubmissionOutcome> & {
-        error?: string | null;
+      const payload = (await res.json()) as SubmissionOutcome & {
+        error?: string;
       };
-
-      if (!response.ok && response.status !== 202) {
-        throw new Error(payload.error ?? 'Retry failed.');
+      if (res.ok || res.status === 202) {
+        setOutcome(payload);
+        if (payload.issue) {
+          saveSlipToDevice(payload.issue);
+        }
+        setReports((prev) =>
+          prev.map((r) =>
+            r.id === reportId
+              ? {
+                  ...r,
+                  triage_state: payload.triageState,
+                  issue_id: payload.issue?.id ?? r.issue_id,
+                }
+              : r
+          )
+        );
+      } else {
+        setSubmitError(payload.error ?? 'Retry failed. Please try again.');
       }
-
-      setOutcome({
-        reportId,
-        triageState: payload.triageState ?? 'pending_triage',
-        linkedToExisting: Boolean(payload.linkedToExisting),
-        issue: payload.issue ?? null,
-        error: payload.error ?? null,
-      });
-
-      await refreshOwnReports();
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Could not retry AI triage.'
-      );
     } finally {
       setRetryingId(null);
     }
   }
 
-  const charCount = rawText.trim().length;
+  function resetFormForAnother() {
+    setOutcome(null);
+    setConfirmedNearbyCode(null);
+    setCategory(null);
+    setPhoto(null);
+    setLandmark('');
+    setDescription('');
+    setUrgency(3);
+    setStep(1);
+    setSubmitError(null);
+    setStepError(null);
+  }
+
+  // Confirmed existing nearby report view
+  if (confirmedNearbyCode) {
+    return (
+      <div className="mx-auto max-w-2xl py-4">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[4px_4px_0_rgba(26,29,26,0.18)]"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
+            <div>
+              <p className="font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-[var(--register-green)]">
+                DUPLICATE AVOIDED · CONFIRMED
+              </p>
+              <h1 className="mt-1 font-display text-[26px] font-extrabold text-[var(--ink)]">
+                Shukriya! Aapki tasdeeq darj ho gayi.
+              </h1>
+            </div>
+            <StatusStamp status="confirmed" animateIn />
+          </div>
+
+          <p className="mt-4 text-[15px] text-[var(--ink-soft)]">
+            Instead of creating a duplicate entry, your confirmation was added
+            to the existing Karachi register slip:
+          </p>
+
+          <div className="mt-4 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-4 py-3 font-mono text-[22px] font-bold tracking-wider text-[var(--register-green)]">
+            {confirmedNearbyCode}
+          </div>
+
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button asChild>
+              <Link href={`/issues/${confirmedNearbyCode}`}>
+                {dict.report.trackCta}
+              </Link>
+            </Button>
+            <Button type="button" variant="outline" onClick={resetFormForAnother}>
+              {dict.report.newReportCta}
+            </Button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // Success Parchi Receipt
+  if (outcome) {
+    const trackingCode = outcome.issue
+      ? formatTrackingCode(outcome.issue.id)
+      : formatTrackingCode(outcome.reportId);
+    const issueUrl =
+      typeof window !== 'undefined' && outcome.issue
+        ? `${window.location.origin}/issues/${trackingCode}`
+        : `/issues/${trackingCode}`;
+    const whatsappText = outcome.issue
+      ? `MeraMohalla Karachi Register (${trackingCode}): ${outcome.issue.title} — ${outcome.issue.area}. Tasdeeq karein aur track karein: ${issueUrl}`
+      : '';
+
+    return (
+      <div className="mx-auto max-w-2xl space-y-5 py-2">
+        <motion.div
+          initial={{ opacity: 0, y: 24, rotate: -0.6 }}
+          animate={{ opacity: 1, y: 0, rotate: 0 }}
+          transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+          className="relative rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[4px_4px_0_rgba(26,29,26,0.2)] sm:p-7"
+        >
+          {/* Perforated Parchi Header */}
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-dashed border-[var(--hairline)] pb-4">
+            <div>
+              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
+                SHIKAYAT PARCHI · KARACHI CIVIC REGISTER
+              </p>
+              <h1 className="mt-1 font-display text-[24px] font-extrabold text-[var(--ink)] sm:text-[28px]">
+                {outcome.triageState === 'triaged'
+                  ? dict.report.successTitle
+                  : outcome.triageState === 'pending_triage'
+                    ? 'Report mehfooz ho gayi — review pending hai'
+                    : 'Yeh report civic register mein shaamil nahi ho saki'}
+              </h1>
+            </div>
+
+            {outcome.triageState === 'triaged' && (
+              <motion.span
+                initial={{ scale: 1.6, rotate: -10, opacity: 0 }}
+                animate={{ scale: 1, rotate: -3, opacity: 0.94 }}
+                transition={{
+                  type: 'spring',
+                  stiffness: 320,
+                  damping: 26,
+                  delay: 0.1,
+                }}
+                className="inline-block rounded-[3px] border-2 border-[var(--register-green)] bg-[var(--register-green-tint)] px-3 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-[var(--register-green)] shadow-[inset_0_0_0_2px_var(--paper-card)]"
+              >
+                {dict.report.successStamp}
+              </motion.span>
+            )}
+          </div>
+
+          {outcome.triageState === 'triaged' && outcome.issue ? (
+            <div className="mt-5 space-y-4">
+              {/* Big Mono Tracking Code Plate */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--ink)] bg-[var(--paper)] px-4 py-3.5">
+                <div>
+                  <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
+                    TRACKING SLIP NUMBER
+                  </p>
+                  <p className="mt-0.5 font-mono text-[26px] font-bold tracking-[0.06em] text-[var(--register-green)]">
+                    {trackingCode}
+                  </p>
+                </div>
+                <StatusStamp status={outcome.issue.status} animateIn />
+              </div>
+
+              {/* Slip Metadata */}
+              <dl className="grid gap-3 border-y border-[var(--hairline)] py-4 text-[14px] sm:grid-cols-2">
+                <div>
+                  <dt className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+                    ISSUE
+                  </dt>
+                  <dd className="mt-0.5 font-bold text-[var(--ink)]">
+                    {outcome.issue.title}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+                    AREA
+                  </dt>
+                  <dd className="mt-0.5 font-semibold text-[var(--ink)]">
+                    {outcome.issue.area}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+                    ASSIGNED DEPARTMENT
+                  </dt>
+                  <dd className="mt-0.5 font-semibold text-[var(--register-green)]">
+                    {DEPARTMENT_LABELS[outcome.issue.department] ??
+                      outcome.issue.department}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+                    NEXT STEP
+                  </dt>
+                  <dd className="mt-0.5 text-[var(--ink-soft)]">
+                    Share this slip with neighbours — 3 confirmations stamp it
+                    Confirmed.
+                  </dd>
+                </div>
+              </dl>
+
+              {/* Share & Track Actions */}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Button asChild>
+                  <Link href={`/issues/${trackingCode}`}>
+                    {dict.report.trackCta}
+                  </Link>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(issueUrl);
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 2000);
+                  }}
+                >
+                  {copiedLink ? (
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {copiedLink ? dict.report.copied : dict.report.copyLink}
+                </Button>
+
+                <Button asChild variant="outline">
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(whatsappText)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
+                    {dict.report.shareWhatsapp}
+                  </a>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={resetFormForAnother}
+                >
+                  {dict.report.newReportCta}
+                </Button>
+              </div>
+
+              {/* Contextual Home Screen Shortcut Prompt after first report */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-dark)] p-3.5">
+                <p className="text-[13px] text-[var(--ink-soft)]">
+                  Keep MeraMohalla on your home screen to check updates on{' '}
+                  <strong className="font-mono text-[var(--ink)]">
+                    {trackingCode}
+                  </strong>
+                  .
+                </p>
+                <InstallAppButton label="Add to Home Screen" />
+              </div>
+            </div>
+          ) : outcome.triageState === 'pending_triage' ? (
+            <div className="mt-4 space-y-4">
+              <p className="text-[15px] text-[var(--ink-soft)]">
+                Your report was safely saved, but automatic classification was
+                temporarily busy. Tap retry below to publish it onto the Karachi
+                map right now.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Button
+                  type="button"
+                  disabled={retryingId === outcome.reportId}
+                  onClick={() => void handleRetryPending(outcome.reportId)}
+                >
+                  {retryingId === outcome.reportId ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4" />
+                  )}
+                  Retry Publishing Now
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={resetFormForAnother}
+                >
+                  {dict.report.newReportCta}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-4 space-y-4">
+              <p className="text-[15px] text-[var(--signal-red)]">
+                {outcome.error ??
+                  'Please describe a real civic or street safety issue in Karachi.'}
+              </p>
+              <Button type="button" onClick={resetFormForAnother}>
+                Try Again
+              </Button>
+            </div>
+          )}
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      {/* Page Title */}
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Report a Civic Issue
-          </h1>
-          <Badge variant="default">
-            <Sparkles className="h-3 w-3" />
-            Urdu · Roman Urdu · English
-          </Badge>
-        </div>
-        <p className="mt-1 text-sm text-slate-600">
-          Describe what&apos;s broken or unsafe in Karachi. Our AI triage agent
-          categorizes it, removes personal details, checks for nearby
-          duplicates within 200 m, and puts it on the live map.
+      {/* Header Block */}
+      <header className="border-b-2 border-[var(--ink)] pb-4">
+        <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
+          SHIKAYAT PARCHI · NO SIGN-UP REQUIRED
         </p>
-      </div>
+        <h1 className="mt-1 font-display text-[28px] font-extrabold leading-tight text-[var(--ink)] sm:text-[36px]">
+          {dict.report.title}
+        </h1>
+        <p className="mt-1.5 text-[15px] text-[var(--ink-soft)]">
+          {dict.report.subtitle}
+        </p>
+      </header>
 
-      {/* Inline Sign-In Gate if visitor isn't signed in yet */}
-      {!auth ? (
-        <Card className="border-emerald-200 bg-emerald-50/40">
-          <CardHeader>
-            <CardTitle className="text-base">
-              Quick anonymous sign-in required
-            </CardTitle>
-            <CardDescription>
-              Sign in anonymously in one tap — no phone number or email needed.
-              This protects against spam (limit 5 reports/hour) and lets you
-              track your own reports.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Button
+      {/* Draft Restored Notice */}
+      {draftNotice && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-dark)] px-3.5 py-2 text-[13px] text-[var(--ink-soft)]"
+        >
+          <span>{dict.report.draftRestored}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setDraftNotice(false);
+              try {
+                window.localStorage.removeItem(DRAFT_KEY);
+              } catch {
+                // Ignore
+              }
+            }}
+            className="font-mono text-[12px] font-bold text-[var(--ink)] underline cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Parchi 3-Step Progress Header */}
+      <nav aria-label="Report steps" className="grid grid-cols-3 gap-2">
+        {(
+          [
+            { id: 1 as const, label: dict.report.step1 },
+            { id: 2 as const, label: dict.report.step2 },
+            { id: 3 as const, label: dict.report.step3 },
+          ] as const
+        ).map((item) => {
+          const active = step === item.id;
+          const completed = step > item.id;
+          return (
+            <button
+              key={item.id}
               type="button"
-              size="lg"
-              onClick={handleQuickAnonymousSignIn}
-              disabled={signingIn}
-              className="w-full sm:w-auto"
-            >
-              {signingIn ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Signing in anonymously…
-                </>
-              ) : (
-                <>
-                  <UserCheck className="h-4 w-4" />
-                  Continue Anonymously to Report
-                </>
+              onClick={() => {
+                if (item.id === 1 || (item.id === 2 && category) || completed) {
+                  setStep(item.id);
+                  setStepError(null);
+                }
+              }}
+              aria-current={active ? 'step' : undefined}
+              className={cn(
+                'min-h-[44px] rounded-[4px] border px-3 py-2 text-start font-mono text-[12px] font-bold transition-colors cursor-pointer',
+                active
+                  ? 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)] shadow-[2px_2px_0_rgba(26,29,26,0.2)]'
+                  : completed
+                    ? 'border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] text-[var(--fixed-green)]'
+                    : 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink-muted)]'
               )}
-            </Button>
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
 
-            {submitError && (
-              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-                <span>{submitError}</span>
+      {/* Main Stamped Parchi Form */}
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-5 shadow-[3px_3px_0_rgba(26,29,26,0.14)] sm:p-6"
+      >
+        <AnimatePresence mode="wait">
+          {step === 1 && (
+            <motion.div
+              key="step-1"
+              initial={{ opacity: 0, x: -12 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 12 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-5"
+            >
+              <div>
+                <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
+                  {dict.report.selectCategory}
+                </h2>
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {ISSUE_CATEGORIES.map((cat) => {
+                    const selected = category === cat;
+                    const isDanger = cat === 'snatching' || cat === 'theft';
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setCategory(cat);
+                          setStepError(null);
+                        }}
+                        className={cn(
+                          'flex min-h-[82px] flex-col items-center justify-center gap-2 rounded-[4px] border p-3 text-center transition-all cursor-pointer',
+                          selected
+                            ? isDanger
+                              ? 'border-[var(--signal-red)] bg-[var(--signal-red)] text-[var(--paper)] shadow-[2px_2px_0_rgba(26,29,26,0.25)]'
+                              : 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)] shadow-[2px_2px_0_rgba(26,29,26,0.25)]'
+                            : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)]'
+                        )}
+                      >
+                        <CategoryGlyph
+                          category={cat}
+                          className="h-6 w-6 shrink-0"
+                        />
+                        <span className="text-[13px] font-bold leading-tight">
+                          {dict.categories[cat]}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Issue Details</CardTitle>
-            <CardDescription>
-              Write naturally in Urdu, Roman Urdu, or English. Never include
-              anyone&apos;s personal details — we strip them automatically too.
-            </CardDescription>
-          </CardHeader>
 
-          <CardContent>
-            <form onSubmit={handleSubmit} noValidate className="space-y-5">
-              {/* Focusable Error Summary (ui-ux-pro-max Forms & Accessibility rule) */}
-              {submitError && (
+              {/* Snatching / Theft Safety Screen */}
+              {isCrimeCategory && (
                 <div
-                  ref={errorSummaryRef}
                   role="alert"
-                  tabIndex={-1}
-                  aria-labelledby="report-error-summary-title"
-                  className="rounded-xl border border-red-300 bg-red-50 p-3.5 text-sm text-red-950 outline-none"
+                  className="rounded-[4px] border-2 border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-4 text-[var(--ink)]"
                 >
-                  <div className="flex items-start gap-2">
-                    <AlertCircle
-                      className="mt-0.5 h-4 w-4 shrink-0 text-red-700"
+                  <div className="flex items-start gap-3">
+                    <ShieldAlert
+                      className="mt-0.5 h-5 w-5 shrink-0 text-[var(--signal-red)]"
                       aria-hidden="true"
                     />
-                    <div className="space-y-1">
-                      <p
-                        id="report-error-summary-title"
-                        className="font-bold text-red-950"
+                    <div className="space-y-2">
+                      <h3 className="font-display text-[16px] font-bold text-[var(--signal-red)]">
+                        {dict.report.snatchingWarningTitle}
+                      </h3>
+                      <p className="text-[14px] leading-[1.55] text-[var(--ink)]">
+                        {dict.report.snatchingWarningBody}
+                      </p>
+                      <a
+                        href="tel:15"
+                        className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] bg-[var(--signal-red)] px-3.5 text-[13px] font-bold text-[var(--paper)] hover:opacity-90"
                       >
-                        Please review the following issue
-                      </p>
-                      <p className="text-xs text-red-900">
-                        {textFieldError ? (
-                          <a
-                            href="#report-text"
-                            className="font-semibold underline underline-offset-2"
-                          >
-                            {submitError}
-                          </a>
-                        ) : (
-                          submitError
-                        )}
-                      </p>
+                        <PhoneCall className="h-4 w-4" aria-hidden="true" />
+                        Call Police 15
+                      </a>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Description Textarea */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="report-text">What is the problem?</Label>
-                  <span
-                    className={`text-xs font-semibold ${
-                      charCount > 1000
-                        ? 'text-red-700'
-                        : charCount >= 10
-                          ? 'text-emerald-800'
-                          : 'text-[#475569]'
-                    }`}
-                  >
-                    {charCount}/1000
-                  </span>
-                </div>
-                <textarea
-                  id="report-text"
-                  dir="auto"
-                  rows={4}
-                  required
-                  minLength={10}
-                  maxLength={1000}
-                  disabled={submitting}
-                  aria-invalid={Boolean(textFieldError)}
-                  aria-describedby={
-                    textFieldError
-                      ? 'report-text-error report-text-hint'
-                      : 'report-text-hint'
-                  }
-                  value={rawText}
-                  onChange={(e) => {
-                    setRawText(e.target.value);
-                    if (textFieldError) {
-                      setTextFieldError(validateRawText(e.target.value));
-                    }
-                  }}
-                  onBlur={() => setTextFieldError(validateRawText(rawText))}
-                  placeholder='e.g. "Gulshan block 5 mein street light 2 hafte se band hai" or "Yahan khula manhole hai, bachay girr sakte hain"'
-                  className={`w-full rounded-lg border bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#020617] placeholder:text-[#475569] disabled:opacity-50 ${
-                    textFieldError ? 'border-red-600' : 'border-slate-300'
-                  }`}
-                />
-                {textFieldError && (
-                  <p
-                    id="report-text-error"
-                    className="text-xs font-semibold text-red-700"
-                  >
-                    {textFieldError}
-                  </p>
-                )}
-                <p id="report-text-hint" className="text-xs text-[#475569]">
-                  Not an emergency service — for immediate emergencies in
-                  Karachi, call Police on <strong>15</strong>.
-                </p>
-              </div>
-
-              {/* Location Picker */}
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Label>Pin the location in Karachi</Label>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleUseGps}
-                    disabled={locating || submitting}
-                  >
-                    {locating ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Crosshair className="h-3.5 w-3.5" />
-                    )}
-                    Use My GPS
-                  </Button>
-                </div>
-
-                {/* Quick Neighborhood Presets */}
-                <div className="flex gap-1.5 overflow-x-auto pb-1">
-                  {LOCATION_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => {
-                        setCoords({ lat: preset.lat, lng: preset.lng });
-                        setLocationError(null);
-                      }}
-                      className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 transition-colors hover:bg-slate-100 cursor-pointer"
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="h-[250px] overflow-hidden rounded-xl border border-slate-200 sm:h-[280px]">
-                  <LocationPickerMap
-                    lat={coords.lat}
-                    lng={coords.lng}
-                    onChange={(next) => {
-                      setCoords(next);
-                      setLocationError(null);
-                    }}
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-emerald-700" />
-                    Detected area:{' '}
-                    <strong className="text-slate-900">{detectedArea}</strong>
-                  </span>
-                  <span className="font-mono text-[11px] text-slate-500">
-                    {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
-                  </span>
-                </div>
-
-                <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                  <Lock className="h-3 w-3 shrink-0 text-slate-400" />
-                  Tap or drag the pin. For snatching/theft reports, public map
-                  coordinates are automatically rounded to ~100 m.
+              {/* Optional Evidence Photo */}
+              <div className="space-y-2 border-t border-[var(--hairline)] pt-4">
+                <Label htmlFor="report-photo">{dict.report.photoLabel}</Label>
+                <p className="text-[12px] text-[var(--ink-soft)]">
+                  {dict.report.photoPrivacy}
                 </p>
 
-                {locationError && (
-                  <p className="text-xs text-amber-800">{locationError}</p>
-                )}
-              </div>
-
-              {/* Optional Private Photo */}
-              <div className="space-y-1.5">
-                <Label htmlFor="report-photo">
-                  Photo (optional, stays private)
-                </Label>
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-3">
                   <input
                     ref={fileInputRef}
                     id="report-photo"
                     type="file"
                     accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-                    disabled={submitting}
+                    capture="environment"
                     onChange={handlePhotoChange}
-                    className="hidden"
+                    className="sr-only"
                   />
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
-                    disabled={submitting}
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    <Camera className="h-3.5 w-3.5" />
-                    {photo ? 'Change Photo' : 'Attach Photo'}
+                    <Camera className="h-4 w-4" aria-hidden="true" />
+                    {photo ? 'Change Photo' : 'Take / Attach Photo'}
                   </Button>
+
                   {photo && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">
-                      <span className="max-w-[180px] truncate">
+                    <div className="flex items-center gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5 text-[12px]">
+                      {photoPreviewUrl && (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={photoPreviewUrl}
+                          alt="Selected evidence preview"
+                          className="h-8 w-8 rounded-[2px] object-cover"
+                        />
+                      )}
+                      <span className="max-w-[180px] truncate font-mono">
                         {photo.name}
-                      </span>
-                      <span className="text-slate-400">
-                        ({(photo.size / (1024 * 1024)).toFixed(1)} MB)
                       </span>
                       <button
                         type="button"
-                        onClick={clearPhoto}
-                        aria-label="Remove photo"
-                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                        aria-label="Remove attached photo"
+                        onClick={() => {
+                          setPhoto(null);
+                          setPhotoPreviewUrl(null);
+                          if (fileInputRef.current) {
+                            fileInputRef.current.value = '';
+                          }
+                        }}
+                        className="p-1 text-[var(--signal-red)] cursor-pointer"
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X className="h-4 w-4" />
                       </button>
-                    </span>
+                    </div>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500">
-                  Max 5 MB image. Stored in a private bucket — never publicly
-                  visible; shown only to you and authorities via short-lived
-                  signed URLs.
-                </p>
                 {photoError && (
-                  <p className="text-xs font-semibold text-red-700">
+                  <p className="text-[13px] font-semibold text-[var(--signal-red)]">
                     {photoError}
                   </p>
                 )}
               </div>
 
-              <Button
-                type="submit"
-                size="lg"
-                disabled={submitting}
-                className="w-full"
-              >
-                {submitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Saving &amp; running AI triage…
-                  </>
-                ) : (
-                  <>
-                    <Send className="h-4 w-4" />
-                    Submit Civic Report
-                  </>
-                )}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      )}
+              {stepError && (
+                <p
+                  role="alert"
+                  className="text-[13px] font-semibold text-[var(--signal-red)]"
+                >
+                  {stepError}
+                </p>
+              )}
 
-      {/* Triage Result Feedback Card */}
-      {outcome && (
-        <Card
-          className={
-            outcome.triageState === 'triaged'
-              ? 'border-emerald-200 bg-emerald-50/40'
-              : outcome.triageState === 'invalid'
-                ? 'border-amber-200 bg-amber-50/40'
-                : 'border-red-200 bg-red-50/40'
-          }
-        >
-          <CardHeader>
-            {outcome.triageState === 'triaged' && outcome.issue ? (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-700" />
-                  <CardTitle className="text-base text-emerald-950">
-                    {outcome.linkedToExisting
-                      ? `Merged with an existing nearby issue (${outcome.issue.report_count} reports)`
-                      : 'Report triaged and published to the Karachi map!'}
-                  </CardTitle>
-                </div>
-                <CardDescription className="text-emerald-900/90">
-                  {outcome.issue.title}
-                </CardDescription>
-              </>
-            ) : outcome.triageState === 'invalid' ? (
-              <>
-                <div className="flex items-center gap-2">
-                  <ShieldAlert className="h-5 w-5 text-amber-700" />
-                  <CardTitle className="text-base text-amber-950">
-                    Not published — not recognized as a civic issue
-                  </CardTitle>
-                </div>
-                <CardDescription className="text-amber-900">
-                  Our triage agent marked this submission as spam, non-civic, or
-                  invalid instructions. No public pin was created or changed.
-                </CardDescription>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-red-700" />
-                  <CardTitle className="text-base text-red-950">
-                    Saved privately — AI triage pending retry
-                  </CardTitle>
-                </div>
-                <CardDescription className="text-red-900">
-                  {outcome.error ??
-                    'AI triage failed temporarily. Your report is safely stored and can be retried.'}
-                </CardDescription>
-              </>
-            )}
-          </CardHeader>
+              <div className="flex justify-end border-t border-[var(--hairline)] pt-4">
+                <Button type="button" onClick={goToStep2}>
+                  {dict.report.nextStep}
+                </Button>
+              </div>
+            </motion.div>
+          )}
 
-          {outcome.triageState === 'triaged' && outcome.issue && (
-            <CardContent className="space-y-3">
-              <div className="rounded-lg border border-emerald-200/80 bg-white p-3.5 text-xs space-y-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="default">
-                    {CATEGORY_META[outcome.issue.category].label}
-                  </Badge>
-                  <Badge variant="outline">
-                    Urgency {outcome.issue.urgency}/5
-                  </Badge>
-                  <Badge variant="secondary">
-                    {DEPARTMENT_LABELS[outcome.issue.department] ??
-                      outcome.issue.department}
-                  </Badge>
-                  <Badge variant="outline">{outcome.issue.area}</Badge>
-                  {CATEGORY_META[outcome.issue.category].isCrime && (
-                    <Badge variant="warning">Rounded ~100 m</Badge>
+          {step === 2 && (
+            <motion.div
+              key="step-2"
+              initial={{ opacity: 0, x: 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -12 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
+                    {dict.report.pinLabel}
+                  </h2>
+                  <p className="font-mono text-[12px] text-[var(--register-green)]">
+                    Detected Area: <strong>{detectedArea}</strong>
+                    {isCrimeCategory && ' (~100 m privacy rounding active)'}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={locating}
+                  onClick={handleUseCurrentLocation}
+                >
+                  {locating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Crosshair className="h-4 w-4" />
+                  )}
+                  {dict.report.myLocation}
+                </Button>
+              </div>
+
+              {/* Quick Karachi Area Presets */}
+              <div className="flex flex-wrap gap-1.5">
+                {LOCATION_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() =>
+                      setCoords({ lat: preset.lat, lng: preset.lng })
+                    }
+                    className="min-h-[34px] rounded-full border border-[var(--hairline)] bg-[var(--paper)] px-3 text-[12px] font-semibold text-[var(--ink)] hover:border-[var(--register-green)] hover:bg-[var(--paper-dark)] cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="h-[280px] w-full overflow-hidden rounded-[4px] border border-[var(--ink)]">
+                <LocationPickerMap
+                  lat={coords.lat}
+                  lng={coords.lng}
+                  onChange={(next) => setCoords(next)}
+                />
+              </div>
+
+              {locationError && (
+                <p className="text-[13px] font-semibold text-[var(--haldi-amber-dark)]">
+                  {locationError}
+                </p>
+              )}
+
+              {/* Live Nearby 200m Duplicate Check */}
+              {nearbyMatches.length > 0 && (
+                <div className="rounded-[4px] border-2 border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] p-4">
+                  <p className="font-display text-[15px] font-bold text-[var(--ink)]">
+                    {dict.report.nearbyDuplicateTitle}
+                  </p>
+                  <div className="mt-2.5 space-y-2">
+                    {nearbyMatches.map((match) => (
+                      <div
+                        key={match.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-mono text-[11px] font-bold text-[var(--register-green)]">
+                            {formatTrackingCode(match.id)} ·{' '}
+                            {Math.round(match.distance_m)}m away
+                          </p>
+                          <p className="text-[14px] font-bold text-[var(--ink)]">
+                            {match.title}
+                          </p>
+                          <p className="text-[12px] text-[var(--ink-soft)]">
+                            {match.report_count} confirmations · {match.status}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={confirmingNearbyId === match.id}
+                          onClick={() => void handleConfirmNearby(match)}
+                        >
+                          {confirmingNearbyId === match.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4" />
+                          )}
+                          {dict.report.nearbyDuplicateCta}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Landmark Field */}
+              <div className="space-y-1.5">
+                <Label htmlFor="report-landmark">
+                  {dict.report.landmarkLabel}
+                </Label>
+                <Input
+                  id="report-landmark"
+                  dir="auto"
+                  value={landmark}
+                  onChange={(e) => setLandmark(e.target.value)}
+                  placeholder={dict.report.landmarkPlaceholder}
+                  maxLength={140}
+                />
+              </div>
+
+              {stepError && (
+                <p
+                  role="alert"
+                  className="text-[13px] font-semibold text-[var(--signal-red)]"
+                >
+                  {stepError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-between border-t border-[var(--hairline)] pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setStep(1)}
+                >
+                  {dict.report.prevStep}
+                </Button>
+                <Button type="button" onClick={goToStep3}>
+                  {dict.report.nextStep}
+                </Button>
+              </div>
+            </motion.div>
+          )}
+
+          {step === 3 && (
+            <motion.div
+              key="step-3"
+              initial={{ opacity: 0, x: 12 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -12 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="space-y-5"
+            >
+              {/* Description + Voice Input */}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label htmlFor="report-description">
+                    {dict.report.descriptionLabel}
+                  </Label>
+                  {speechSupported && (
+                    <button
+                      type="button"
+                      onClick={toggleVoiceInput}
+                      className={cn(
+                        'inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[12px] font-semibold cursor-pointer',
+                        listening
+                          ? 'border-[var(--signal-red)] bg-[var(--signal-red)] text-[var(--paper)]'
+                          : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)]'
+                      )}
+                    >
+                      {listening ? (
+                        <MicOff className="h-3.5 w-3.5" aria-hidden="true" />
+                      ) : (
+                        <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                      <span>
+                        {listening
+                          ? dict.report.voiceStop
+                          : dict.report.voiceStart}
+                      </span>
+                    </button>
                   )}
                 </div>
-                <p className="text-slate-700 leading-relaxed">
-                  {outcome.issue.summary}
+
+                <textarea
+                  id="report-description"
+                  dir="auto"
+                  rows={4}
+                  value={description}
+                  onChange={(e) => {
+                    setDescription(e.target.value);
+                    setStepError(null);
+                  }}
+                  placeholder={dict.report.descriptionPlaceholder}
+                  maxLength={820}
+                  className="w-full rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[15px] leading-[1.55] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus-visible:border-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--ink)]"
+                />
+                <div className="flex items-center justify-between font-mono text-[11px] text-[var(--ink-muted)]">
+                  <span>
+                    {category ? dict.categories[category] : ''} · {detectedArea}
+                  </span>
+                  <span>{description.trim().length} / 820</span>
+                </div>
+              </div>
+
+              {/* Urgency Picker with Plain Rubric */}
+              <div className="space-y-2">
+                <Label>{dict.report.urgencyLabel}</Label>
+                <div className="grid grid-cols-5 gap-2">
+                  {[1, 2, 3, 4, 5].map((level) => {
+                    const active = urgency === level;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setUrgency(level)}
+                        className={cn(
+                          'min-h-[44px] rounded-[4px] border font-mono text-[15px] font-bold transition-colors cursor-pointer',
+                          active
+                            ? level >= 5
+                              ? 'border-[var(--signal-red)] bg-[var(--signal-red)] text-[var(--paper)]'
+                              : level >= 4
+                                ? 'border-[var(--haldi-amber)] bg-[var(--haldi-amber)] text-[var(--paper)]'
+                                : 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)]'
+                            : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)]'
+                        )}
+                      >
+                        {level}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="font-mono text-[12px] font-semibold text-[var(--ink-soft)]">
+                  {dict.report.urgencyRubric[urgency - 1]}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href={`/issues/${outcome.issue.id}`}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 text-xs font-semibold text-white hover:bg-emerald-800"
+
+              {stepError && (
+                <p
+                  role="alert"
+                  className="text-[13px] font-semibold text-[var(--signal-red)]"
                 >
-                  Open Issue Details
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </Link>
-                <Link
-                  href="/"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  {stepError}
+                </p>
+              )}
+
+              {submitError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
                 >
-                  View on Live Map
-                </Link>
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{submitError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between border-t border-[var(--hairline)] pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setStep(2)}
+                >
+                  {dict.report.prevStep}
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  {submitting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  {submitting ? dict.report.submitting : dict.report.submitCta}
+                </Button>
               </div>
-            </CardContent>
+            </motion.div>
           )}
+        </AnimatePresence>
+      </form>
 
-          {outcome.triageState === 'pending_triage' && outcome.reportId && (
-            <CardContent>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={retryingId === outcome.reportId}
-                onClick={() => handleRetryTriage(outcome.reportId)}
-              >
-                {retryingId === outcome.reportId ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <RefreshCw className="h-3.5 w-3.5" />
-                )}
-                Retry AI Triage
-              </Button>
-            </CardContent>
-          )}
-        </Card>
-      )}
-
-      {/* Citizen's Own Reports (Private via RLS) */}
-      {auth && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Your Submitted Reports</CardTitle>
-            <CardDescription>
-              Only visible to you. Pending reports can be retried anytime.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {reports.length === 0 ? (
-              <p className="text-sm text-slate-500">
-                You haven&apos;t submitted any reports from this session yet.
-              </p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {reports.map((report) => (
-                  <li key={report.id} className="py-3 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p
-                        dir="auto"
-                        className="text-sm text-slate-800 leading-relaxed flex-1 min-w-[200px]"
-                      >
-                        {report.raw_text}
-                      </p>
-                      <Badge
-                        variant={
-                          report.triage_state === 'triaged'
-                            ? 'default'
-                            : report.triage_state === 'invalid'
-                              ? 'warning'
-                              : 'secondary'
-                        }
-                      >
-                        {report.triage_state === 'triaged'
-                          ? 'Triaged'
-                          : report.triage_state === 'invalid'
-                            ? 'Not valid'
-                            : 'Pending triage'}
-                      </Badge>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                      <span>{formatRelativeTime(report.created_at)}</span>
-                      <div className="flex items-center gap-2">
-                        {report.issue_id && (
-                          <Link
-                            href={`/issues/${report.issue_id}`}
-                            className="font-semibold text-emerald-700 hover:underline"
-                          >
-                            View public issue →
-                          </Link>
-                        )}
-                        {report.triage_state === 'pending_triage' && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={retryingId === report.id}
-                            onClick={() => handleRetryTriage(report.id)}
-                          >
-                            {retryingId === report.id ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : (
-                              <RefreshCw className="h-3 w-3" />
-                            )}
-                            Retry Triage
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+      {/* Pending Retry Queue (if user has an un-published draft from earlier) */}
+      {reports.some((r) => r.triage_state === 'pending_triage') && (
+        <section className="rounded-[4px] border border-[var(--haldi-amber)] bg-[var(--paper-card)] p-4 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+          <h2 className="font-display text-[16px] font-bold text-[var(--ink)]">
+            Saved Reports Waiting to Publish
+          </h2>
+          <div className="mt-3 space-y-2">
+            {reports
+              .filter((r) => r.triage_state === 'pending_triage')
+              .map((rep) => (
+                <div
+                  key={rep.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[13px]"
+                >
+                  <p className="line-clamp-1 flex-1 text-[var(--ink)]">
+                    {rep.raw_text}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={retryingId === rep.id}
+                    onClick={() => void handleRetryPending(rep.id)}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Retry
+                  </Button>
+                </div>
+              ))}
+          </div>
+        </section>
       )}
     </div>
   );

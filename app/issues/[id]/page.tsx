@@ -1,40 +1,89 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
   ArrowLeft,
   Building2,
-  Clock,
   Flame,
   MapPin,
   ShieldCheck,
-  Users,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getServerAuthContext } from '@/lib/supabase/auth';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
-import type { IssueStatus } from '@/lib/types/database';
+import type { IssueRow, IssueStatus } from '@/lib/types/database';
 import {
   CATEGORY_META,
   DEPARTMENT_LABELS,
-  STATUS_META,
   formatRelativeTime,
 } from '@/lib/constants/issues';
+import {
+  formatTrackingCode,
+  getDaysOpen,
+  getHoursOpen,
+  matchIssueByCodeOrId,
+  parseTrackingQuery,
+} from '@/lib/constants/tracking';
+import { CategoryGlyph } from '@/components/icons/civic-glyphs';
+import { StatusStamp } from '@/components/ui/status-stamp';
+import { UrgencyTicks } from '@/components/ui/urgency-ticks';
+import { EvidencePlate } from '@/components/issues/evidence-plate';
 import { IssueConfirmCard } from '@/components/issues/issue-confirm-card';
 import { IssuePhotosCard } from '@/components/issues/issue-photos-card';
-import { Badge } from '@/components/ui/badge';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+  DaysOpenCounter,
+  DrawingTimeline,
+  IssueShareBar,
+} from '@/components/issues/issue-detail-client';
 
 export const dynamic = 'force-dynamic';
 
-const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function resolveIssueByParam(param: string): Promise<IssueRow | null> {
+  if (!isSupabaseConfigured()) return null;
+  const parsed = parseTrackingQuery(param);
+  if (!parsed.uuid && !parsed.hexTail) return null;
+
+  const supabase = await createClient();
+
+  if (parsed.uuid) {
+    const { data } = await supabase
+      .from('issues')
+      .select('*')
+      .eq('id', parsed.uuid)
+      .maybeSingle();
+    return data ?? null;
+  }
+
+  const { data } = await supabase
+    .from('issues')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(500);
+
+  if (!data) return null;
+  return matchIssueByCodeOrId(data, param);
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const issue = await resolveIssueByParam(id);
+  if (!issue) {
+    return {
+      title: 'Record Not Found',
+      description: 'This civic report could not be found in the Karachi register.',
+    };
+  }
+  const code = formatTrackingCode(issue.id);
+  return {
+    title: `${code} — ${issue.title}`,
+    description: `${issue.area} · ${issue.summary}`,
+  };
+}
 
 export default async function IssueDetailPage({
   params,
@@ -42,21 +91,26 @@ export default async function IssueDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const issue = await resolveIssueByParam(id);
 
-  if (!UUID_REGEX.test(id) || !isSupabaseConfigured()) {
+  if (!issue) {
     notFound();
   }
 
   const supabase = await createClient();
-  const [auth, { data: issue, error }, { data: hotspots }] = await Promise.all([
-    getServerAuthContext(),
-    supabase.from('issues').select('*').eq('id', id).maybeSingle(),
-    supabase.rpc('get_hotspot_pairs'),
-  ]);
-
-  if (error || !issue) {
-    notFound();
-  }
+  const [auth, { data: hotspots }, { data: nearbyAreaIssues }] =
+    await Promise.all([
+      getServerAuthContext(),
+      supabase.rpc('get_hotspot_pairs'),
+      supabase
+        .from('issues')
+        .select('*')
+        .eq('area', issue.area)
+        .neq('id', issue.id)
+        .neq('status', 'fixed')
+        .order('urgency', { ascending: false })
+        .limit(4),
+    ]);
 
   const isHotspot = (hotspots ?? []).some(
     (pair) =>
@@ -64,7 +118,6 @@ export default async function IssueDetailPage({
       pair.streetlight_issue_id === issue.id
   );
 
-  // Fetch public timeline rows, confirm status, and authorized private photo count (server-only)
   let timeline: Array<{
     id: number;
     status: IssueStatus;
@@ -113,124 +166,167 @@ export default async function IssueDetailPage({
     authorizedPhotoCount = photoCountRes.count ?? 0;
   }
 
+  const code = formatTrackingCode(issue.id);
   const cat = CATEGORY_META[issue.category];
-  const status = STATUS_META[issue.status];
   const deptLabel = DEPARTMENT_LABELS[issue.department] ?? issue.department;
+  const days = getDaysOpen(issue.created_at, issue.resolved_at);
+  const hours = getHoursOpen(issue.created_at, issue.resolved_at);
+  const isFixed = issue.status === 'fixed';
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="mx-auto max-w-3xl space-y-6">
+      {/* Top Breadcrumb Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+          className="inline-flex min-h-[40px] items-center gap-1.5 font-mono text-[13px] font-bold text-[var(--register-green)] underline-offset-4 hover:underline"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Karachi map
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to Karachi Map
         </Link>
 
         {auth?.role === 'authority' && (
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-900 hover:bg-sky-100"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-3 font-mono text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--paper-dark)]"
           >
-            <ShieldCheck className="h-3.5 w-3.5 text-sky-700" />
-            Manage in Authority Dashboard →
+            <ShieldCheck
+              className="h-4 w-4 text-[var(--register-green)]"
+              aria-hidden="true"
+            />
+            Open in Department Desk →
           </Link>
         )}
       </div>
 
-      <Card>
-        <CardHeader className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${cat.bgClass} ${cat.textClass} ${cat.borderClass}`}
-            >
-              {cat.label}
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${status.bgClass} ${status.textClass} ${status.borderClass}`}
-            >
-              <span className={`h-2 w-2 rounded-full ${status.dotClass}`} />
-              {status.label}
-            </span>
-            <Badge variant="outline">Urgency {issue.urgency}/5</Badge>
-            {issue.is_demo && <Badge variant="secondary">Demo data</Badge>}
-          </div>
-
-          {isHotspot && (
-            <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
-              <Flame className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <span>
-                Priority: police + power — An open crime report is within 150 m
-                of an open streetlight outage here.
+      {/* Main Municipal Complaint Slip */}
+      <article className="relative rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-5 shadow-[4px_4px_0_rgba(26,29,26,0.16)] sm:p-7">
+        {/* Top Register Header + Overlapping Rubber Stamp */}
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[12px]">
+              <span className="font-bold text-[var(--register-green)]">
+                {code}
               </span>
-            </div>
-          )}
-
-          <div>
-            <CardTitle className="text-xl sm:text-2xl">{issue.title}</CardTitle>
-            <CardDescription className="mt-2 text-sm text-slate-700">
-              {issue.summary}
-            </CardDescription>
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-5">
-          <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-sm sm:grid-cols-2">
-            <div className="flex items-start gap-2.5">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-              <div>
-                <p className="text-xs font-medium text-slate-500">
-                  Neighborhood &amp; Coordinates
-                </p>
-                <p className="font-semibold text-slate-900">{issue.area}</p>
-                <p className="font-mono text-xs text-slate-500">
-                  {issue.lat.toFixed(cat.isCrime ? 3 : 4)},{' '}
-                  {issue.lng.toFixed(cat.isCrime ? 3 : 4)}
-                  {cat.isCrime ? ' (rounded ~100 m)' : ''}
-                </p>
-              </div>
+              <span aria-hidden="true" className="text-[var(--ink-muted)]">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1 font-sans font-semibold text-[var(--ink-soft)]">
+                <CategoryGlyph
+                  category={issue.category}
+                  className="h-4 w-4 shrink-0"
+                />
+                {cat.label}
+              </span>
+              {issue.is_demo && (
+                <>
+                  <span aria-hidden="true" className="text-[var(--ink-muted)]">
+                    ·
+                  </span>
+                  <span className="text-[11px] uppercase text-[var(--ink-muted)]">
+                    Sample Report
+                  </span>
+                </>
+              )}
             </div>
 
-            <div className="flex items-start gap-2.5">
-              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-              <div>
-                <p className="text-xs font-medium text-slate-500">
-                  Assigned Department
-                </p>
-                <p className="font-semibold text-slate-900">{deptLabel}</p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              <Users className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-              <div>
-                <p className="text-xs font-medium text-slate-500">
-                  Community Reports / Confirmations
-                </p>
-                <p className="font-semibold text-slate-900">
-                  {issue.report_count}{' '}
-                  {issue.report_count === 1 ? 'person' : 'people'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-start gap-2.5">
-              <Clock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
-              <div>
-                <p className="text-xs font-medium text-slate-500">Reported</p>
-                <p className="font-semibold text-slate-900">
-                  {formatRelativeTime(issue.created_at)}
-                </p>
-                {issue.resolved_at && (
-                  <p className="text-xs text-emerald-700">
-                    Fixed {formatRelativeTime(issue.resolved_at)}
-                  </p>
-                )}
-              </div>
-            </div>
+            <h1 className="font-display text-[24px] font-extrabold leading-tight text-[var(--ink)] sm:text-[30px]">
+              {issue.title}
+            </h1>
           </div>
 
+          <StatusStamp status={issue.status} animateIn />
+        </div>
+
+        {/* Hotspot Warning Strip */}
+        {isHotspot && (
+          <div className="mt-4 flex items-start gap-2 rounded-[4px] border border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--haldi-amber-dark)]">
+            <Flame className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Police + Power dark zone — an open safety incident is within 150 m
+              of an unlit streetlight here.
+            </span>
+          </div>
+        )}
+
+        {/* Summary & Days Open Counter */}
+        <div className="mt-4 space-y-4">
+          <p className="text-[16px] leading-[1.6] text-[var(--ink)]">
+            {issue.summary}
+          </p>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <DaysOpenCounter days={days} hours={hours} isFixed={isFixed} />
+            <UrgencyTicks urgency={issue.urgency} showLabel />
+          </div>
+        </div>
+
+        {/* Evidence Plate (Newspaper Photo Frame or Architectural Hatched Plate) */}
+        <div className="mt-5">
+          <EvidencePlate
+            category={issue.category}
+            area={issue.area}
+            createdAt={issue.created_at}
+            trackingCode={code}
+          />
+        </div>
+
+        {/* Structured Register Fields — NEVER display exact coords for crime */}
+        <dl className="mt-5 grid grid-cols-1 gap-3 border-y border-[var(--hairline)] py-4 text-[14px] sm:grid-cols-2">
+          <div className="flex items-start gap-2.5">
+            <MapPin
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--register-green)]"
+              aria-hidden="true"
+            />
+            <div>
+              <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                AREA &amp; LOCATION
+              </dt>
+              <dd className="mt-0.5 font-bold text-[var(--ink)]">
+                {issue.area}
+              </dd>
+              {cat.isCrime ? (
+                <dd className="text-[12px] text-[var(--ink-muted)]">
+                  Area-level location only (exact coordinates hidden for safety)
+                </dd>
+              ) : (
+                <dd className="font-mono text-[12px] text-[var(--ink-muted)]">
+                  {issue.lat.toFixed(4)}, {issue.lng.toFixed(4)}
+                </dd>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2.5">
+            <Building2
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--register-green)]"
+              aria-hidden="true"
+            />
+            <div>
+              <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+                RESPONSIBLE DEPARTMENT
+              </dt>
+              <dd className="mt-0.5 font-bold text-[var(--ink)]">
+                {deptLabel}
+              </dd>
+              <dd className="text-[12px] text-[var(--ink-muted)]">
+                Filed {formatRelativeTime(issue.created_at)}
+              </dd>
+            </div>
+          </div>
+        </dl>
+
+        {/* Share / Copy / WhatsApp / Abuse Flag */}
+        <div className="mt-4">
+          <IssueShareBar
+            trackingCode={code}
+            title={issue.title}
+            area={issue.area}
+          />
+        </div>
+
+        {/* Community Confirmation Section */}
+        <div className="mt-5">
           <IssueConfirmCard
             issueId={issue.id}
             initialStatus={issue.status}
@@ -238,62 +334,64 @@ export default async function IssueDetailPage({
             initialAlreadyConfirmed={alreadyConfirmed}
             isSignedIn={Boolean(auth)}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </article>
 
-      {/* Private Photos (Reporter & Authority only via short-lived signed URLs) */}
+      {/* Private Photos Viewer (Reporter + Authority only) */}
       <IssuePhotosCard
         issueId={issue.id}
         authorizedPhotoCount={authorizedPhotoCount}
         viewerRole={auth ? auth.role : 'visitor'}
       />
 
-      {/* Status Timeline */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Status Timeline</CardTitle>
-          <CardDescription>
-            Public audit trail of community confirmations and department
-            updates.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {timeline.length === 0 ? (
-            <p className="text-sm text-slate-500">
-              No status updates recorded yet.
-            </p>
-          ) : (
-            <ol className="relative space-y-4 border-l-2 border-slate-200 pl-5">
-              {timeline.map((entry) => {
-                const entryStatus = STATUS_META[entry.status];
-                return (
-                  <li key={entry.id} className="relative">
-                    <span
-                      className={`absolute -left-[25px] top-1.5 h-3 w-3 rounded-full border-2 border-white ${entryStatus.dotClass}`}
-                    />
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-900">
-                        {entryStatus.label}
-                      </span>
-                      <span className="text-xs text-slate-400">
-                        {new Date(entry.created_at).toLocaleString('en-PK', {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        })}
-                      </span>
-                    </div>
-                    {entry.note && (
-                      <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                        {entry.note}
+      {/* Scroll-Drawing Public Timeline */}
+      <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[2px_2px_0_rgba(26,29,26,0.12)] sm:p-6">
+        <div className="mb-4 border-b border-[var(--hairline)] pb-3">
+          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
+            Public Record Timeline
+          </h2>
+          <p className="text-[13px] text-[var(--ink-soft)]">
+            Every confirmation and department update stays permanently dated.
+          </p>
+        </div>
+        <DrawingTimeline entries={timeline} />
+      </section>
+
+      {/* Nearby Open Issues in Same Area */}
+      {nearbyAreaIssues && nearbyAreaIssues.length > 0 && (
+        <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+          <div className="border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5">
+            <h2 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
+              Other Open Reports in {issue.area}
+            </h2>
+          </div>
+          <ul className="divide-y divide-[var(--hairline)]">
+            {nearbyAreaIssues.map((other) => {
+              const otherCode = formatTrackingCode(other.id);
+              return (
+                <li key={other.id}>
+                  <Link
+                    href={`/issues/${otherCode}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--paper-dark)]/60"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-[11px] font-bold text-[var(--register-green)]">
+                        {otherCode}
                       </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </CardContent>
-      </Card>
+                      <p className="truncate text-[14px] font-bold text-[var(--ink)]">
+                        {other.title}
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-[12px] text-[var(--ink-muted)]">
+                      {getDaysOpen(other.created_at)}d open →
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

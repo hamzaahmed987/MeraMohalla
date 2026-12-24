@@ -5,704 +5,683 @@ import Link from 'next/link';
 import {
   AlertCircle,
   ArrowUpDown,
-  BarChart3,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  Flame,
-  Info,
-  Radio,
-  Search,
-  Sparkles,
-  TrendingUp,
+  Download,
+  Printer,
 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
-import type {
-  AreaScorecardRow,
-  HotspotPairRow,
-  IssueRow,
-} from '@/lib/types/database';
-import { CATEGORY_META, STATUS_META } from '@/lib/constants/issues';
-import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
+import type { HotspotPairRow, IssueRow } from '@/lib/types/database';
+import { isOpenStatus } from '@/lib/constants/issues';
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-
-export type CompactIssue = Pick<
-  IssueRow,
-  | 'id'
-  | 'title'
-  | 'category'
-  | 'status'
-  | 'area'
-  | 'urgency'
-  | 'report_count'
-  | 'is_demo'
-  | 'department'
-  | 'created_at'
->;
+  computeAreaBreakdowns,
+  computeDepartmentBreakdowns,
+} from '@/lib/constants/area-analytics';
+import { useI18n } from '@/lib/i18n/context';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 interface ScorecardViewProps {
-  initialScorecard: AreaScorecardRow[];
+  initialIssues: IssueRow[];
   initialHotspots: HotspotPairRow[];
-  initialIssues: CompactIssue[];
   fetchError: string | null;
+  referenceNowMs: number;
 }
 
-type SortKey = 'area' | 'open_count' | 'fixed_count' | 'avg_fix_hours' | 'fixed_last_7_days';
+type DateRange = 'all' | '30d' | '7d';
+type DeptSortKey = 'label' | 'openCount' | 'fixedCount' | 'medianDaysToFix' | 'oldestOpenDays';
+type AreaSortKey = 'area' | 'openCount' | 'fixedCount' | 'resolutionRate' | 'oldestOpenDays';
 
-function formatHours(hours: number | null): string {
-  if (hours === null || Number.isNaN(hours)) return '—';
-  if (hours < 1) return `${Math.max(1, Math.round(hours * 60))}m`;
-  if (hours < 48) return `${hours.toFixed(1)}h`;
-  return `${(hours / 24).toFixed(1)}d (${hours.toFixed(0)}h)`;
+function Sparkline7d({ values, label }: { values: number[]; label: string }) {
+  const max = Math.max(1, ...values);
+  const width = 76;
+  const height = 22;
+  const barWidth = 8;
+  const gap = 3;
+
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={`7-day report trend for ${label}`}
+      className="inline-block align-middle"
+    >
+      <line
+        x1={0}
+        y1={height - 1}
+        x2={width}
+        y2={height - 1}
+        stroke="var(--hairline)"
+        strokeWidth={1}
+      />
+      {values.map((val, idx) => {
+        const barH = val === 0 ? 2 : Math.max(4, Math.round((val / max) * (height - 4)));
+        const x = idx * (barWidth + gap);
+        const y = height - 1 - barH;
+        return (
+          <rect
+            key={idx}
+            x={x}
+            y={y}
+            width={barWidth}
+            height={barH}
+            rx={1}
+            fill={val > 0 ? 'var(--register-green)' : 'var(--hairline)'}
+          />
+        );
+      })}
+    </svg>
+  );
 }
 
 export function ScorecardView({
-  initialScorecard,
-  initialHotspots,
   initialIssues,
+  initialHotspots,
   fetchError,
+  referenceNowMs,
 }: ScorecardViewProps) {
-  const [scorecard, setScorecard] =
-    React.useState<AreaScorecardRow[]>(initialScorecard);
-  const [hotspots, setHotspots] =
-    React.useState<HotspotPairRow[]>(initialHotspots);
-  const [issues, setIssues] = React.useState<CompactIssue[]>(initialIssues);
-  const [realtimeConnected, setRealtimeConnected] = React.useState(false);
+  const { dict } = useI18n();
+  const [dateRange, setDateRange] = React.useState<DateRange>('all');
 
-  const [search, setSearch] = React.useState('');
-  const [sortBy, setSortBy] = React.useState<SortKey>('fixed_last_7_days');
+  const [deptSort, setDeptSort] = React.useState<{
+    key: DeptSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'openCount', dir: 'desc' });
 
-  // Re-fetch SQL RPCs whenever issues change via Realtime so numbers always match DB
-  React.useEffect(() => {
-    const supabase = createClient();
+  const [areaSort, setAreaSort] = React.useState<{
+    key: AreaSortKey;
+    dir: 'asc' | 'desc';
+  }>({ key: 'openCount', dir: 'desc' });
 
-    async function refreshFromDatabase() {
-      const [scoreRes, hotspotRes, issuesRes] = await Promise.all([
-        supabase.rpc('get_area_scorecard'),
-        supabase.rpc('get_hotspot_pairs'),
-        supabase
-          .from('issues')
-          .select(
-            'id, title, category, status, area, urgency, report_count, is_demo, department, created_at'
-          )
-          .limit(500),
-      ]);
-
-      if (!scoreRes.error && scoreRes.data) setScorecard(scoreRes.data);
-      if (!hotspotRes.error && hotspotRes.data) setHotspots(hotspotRes.data);
-      if (!issuesRes.error && issuesRes.data) setIssues(issuesRes.data);
-    }
-
-    const channel = supabase
-      .channel('meramohalla-scorecard-live')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'issues' },
-        () => {
-          void refreshFromDatabase();
-        }
-      )
-      .subscribe((status) => {
-        setRealtimeConnected(status === 'SUBSCRIBED');
-      });
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, []);
-
-  const issueById = React.useMemo(() => {
-    const map = new Map<string, CompactIssue>();
-    for (const item of issues) {
-      map.set(item.id, item);
-    }
-    return map;
-  }, [issues]);
-
-  const enrichedHotspots = React.useMemo(() => {
-    return hotspots
-      .map((pair) => {
-        const crime = issueById.get(pair.crime_issue_id);
-        const streetlight = issueById.get(pair.streetlight_issue_id);
-        if (!crime || !streetlight) return null;
-        return {
-          ...pair,
-          crime,
-          streetlight,
-        };
-      })
-      .filter((item): item is NonNullable<typeof item> => item !== null)
-      .sort((a, b) => a.distance_meters - b.distance_meters);
-  }, [hotspots, issueById]);
-
-  const hotspotAreas = React.useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const pair of enrichedHotspots) {
-      const area = pair.crime.area;
-      counts.set(area, (counts.get(area) ?? 0) + 1);
-    }
-    return counts;
-  }, [enrichedHotspots]);
+  const scopedIssues = React.useMemo(() => {
+    if (dateRange === 'all') return initialIssues;
+    const days = dateRange === '7d' ? 7 : 30;
+    const cutoff = referenceNowMs - days * 24 * 60 * 60 * 1000;
+    return initialIssues.filter(
+      (i) => new Date(i.created_at).getTime() >= cutoff
+    );
+  }, [initialIssues, dateRange, referenceNowMs]);
 
   const totals = React.useMemo(() => {
-    let total = 0;
     let open = 0;
     let fixed = 0;
-    let weightedFixHours = 0;
-    let fixedWithTime = 0;
-
-    for (const row of scorecard) {
-      total += Number(row.total_count);
-      open += Number(row.open_count);
-      fixed += Number(row.fixed_count);
-      if (row.avg_fix_hours !== null && Number(row.fixed_count) > 0) {
-        weightedFixHours += row.avg_fix_hours * Number(row.fixed_count);
-        fixedWithTime += Number(row.fixed_count);
+    let urgent = 0;
+    let demoCount = 0;
+    for (const issue of scopedIssues) {
+      if (isOpenStatus(issue.status)) {
+        open += 1;
+        if (issue.urgency >= 4) urgent += 1;
+      } else if (issue.status === 'fixed') {
+        fixed += 1;
       }
+      if (issue.is_demo) demoCount += 1;
     }
-
-    const demoCount = issues.filter((i) => i.is_demo).length;
-    const avgFixHours =
-      fixedWithTime > 0 ? weightedFixHours / fixedWithTime : null;
-    const resolvedBase = open + fixed;
-    const resolutionRate =
-      resolvedBase > 0 ? Math.round((fixed / resolvedBase) * 100) : 0;
-
+    const base = open + fixed;
     return {
-      total,
+      total: scopedIssues.length,
       open,
       fixed,
-      avgFixHours,
-      resolutionRate,
+      urgent,
       demoCount,
+      rate: base > 0 ? Math.round((fixed / base) * 100) : 0,
     };
-  }, [scorecard, issues]);
+  }, [scopedIssues]);
 
-  // Constructive "Most Improved" highlights (highest fixes in last 7 days, then fix rate, then fastest fix time)
-  const mostImproved = React.useMemo(() => {
-    return [...scorecard]
-      .filter((row) => Number(row.fixed_count) > 0)
-      .sort((a, b) => {
-        if (Number(b.fixed_last_7_days) !== Number(a.fixed_last_7_days)) {
-          return Number(b.fixed_last_7_days) - Number(a.fixed_last_7_days);
-        }
-        const rateA =
-          Number(a.fixed_count) /
-          Math.max(1, Number(a.open_count) + Number(a.fixed_count));
-        const rateB =
-          Number(b.fixed_count) /
-          Math.max(1, Number(b.open_count) + Number(b.fixed_count));
-        if (rateB !== rateA) return rateB - rateA;
-        return (a.avg_fix_hours ?? Infinity) - (b.avg_fix_hours ?? Infinity);
-      })
-      .slice(0, 3);
-  }, [scorecard]);
-
-  const sortedAreas = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const filtered = q
-      ? scorecard.filter((row) => row.area.toLowerCase().includes(q))
-      : scorecard;
-
-    return [...filtered].sort((a, b) => {
-      if (sortBy === 'area') return a.area.localeCompare(b.area);
-      if (sortBy === 'open_count') {
-        return Number(b.open_count) - Number(a.open_count);
+  const deptStats = React.useMemo(() => {
+    const base = computeDepartmentBreakdowns(scopedIssues);
+    return [...base].sort((a, b) => {
+      const mult = deptSort.dir === 'asc' ? 1 : -1;
+      if (deptSort.key === 'label') {
+        return mult * a.label.localeCompare(b.label);
       }
-      if (sortBy === 'fixed_count') {
-        return Number(b.fixed_count) - Number(a.fixed_count);
-      }
-      if (sortBy === 'fixed_last_7_days') {
-        if (Number(b.fixed_last_7_days) !== Number(a.fixed_last_7_days)) {
-          return Number(b.fixed_last_7_days) - Number(a.fixed_last_7_days);
-        }
-        return Number(b.fixed_count) - Number(a.fixed_count);
-      }
-      // Fastest fix time first (nulls last)
-      const aVal = a.avg_fix_hours ?? Infinity;
-      const bVal = b.avg_fix_hours ?? Infinity;
-      return aVal - bVal;
+      const aVal = a[deptSort.key] ?? -1;
+      const bVal = b[deptSort.key] ?? -1;
+      return mult * (aVal - bVal);
     });
-  }, [scorecard, search, sortBy]);
+  }, [scopedIssues, deptSort]);
+
+  const areaStats = React.useMemo(() => {
+    const base = computeAreaBreakdowns(scopedIssues);
+    return [...base].sort((a, b) => {
+      const mult = areaSort.dir === 'asc' ? 1 : -1;
+      if (areaSort.key === 'area') {
+        return mult * a.area.localeCompare(b.area);
+      }
+      return mult * (a[areaSort.key] - b[areaSort.key]);
+    });
+  }, [scopedIssues, areaSort]);
+
+  function toggleDeptSort(key: DeptSortKey) {
+    setDeptSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { key, dir: key === 'label' ? 'asc' : 'desc' }
+    );
+  }
+
+  function toggleAreaSort(key: AreaSortKey) {
+    setAreaSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { key, dir: key === 'area' ? 'asc' : 'desc' }
+    );
+  }
+
+  function exportCsv() {
+    const headers = [
+      'Type',
+      'Name',
+      'Total',
+      'Open',
+      'Fixed',
+      'ResolutionRatePct',
+      'MedianDaysToFix',
+      'OldestOpenDays',
+    ];
+    const rows = [
+      ...deptStats.map((d) => [
+        'Department',
+        d.label,
+        d.totalCount,
+        d.openCount,
+        d.fixedCount,
+        d.resolutionRate,
+        d.medianDaysToFix ?? '',
+        d.oldestOpenDays,
+      ]),
+      ...areaStats.map((a) => [
+        'Area',
+        a.area,
+        a.totalCount,
+        a.openCount,
+        a.fixedCount,
+        a.resolutionRate,
+        a.medianDaysToFix ?? '',
+        a.oldestOpenDays,
+      ]),
+    ];
+
+    const csv = [headers, ...rows]
+      .map((line) =>
+        line.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')
+      )
+      .join('\n');
+
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `meramohalla-karachi-scorecard-${dateRange}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-8">
+      {/* Newspaper Masthead Header */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-[var(--ink)] pb-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              Karachi Civic Scorecard &amp; Hotspots
-            </h1>
-            <span
-              className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold',
-                realtimeConnected
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                  : 'border-slate-200 bg-slate-100 text-slate-600'
-              )}
-            >
-              <Radio
+          <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
+            KARACHI PUBLIC ACCOUNTABILITY LEDGER
+          </p>
+          <h1 className="mt-1 font-display text-[28px] font-extrabold leading-tight text-[var(--ink)] sm:text-[38px]">
+            City Stats &amp; Department Ledger
+          </h1>
+          <p className="mt-1 text-[14px] text-[var(--ink-soft)]">
+            Open backlog, resolved repairs, median fix duration, and oldest open
+            slips across Karachi.
+          </p>
+        </div>
+
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Date range filter"
+            className="inline-flex rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-0.5"
+          >
+            {(
+              [
+                { value: 'all' as const, label: 'All Time' },
+                { value: '30d' as const, label: '30 Days' },
+                { value: '7d' as const, label: '7 Days' },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={dateRange === opt.value}
+                onClick={() => setDateRange(opt.value)}
                 className={cn(
-                  'h-3 w-3',
-                  realtimeConnected && 'animate-pulse text-emerald-600'
+                  'min-h-[36px] rounded-[3px] px-3 font-mono text-[12px] font-bold transition-colors cursor-pointer',
+                  dateRange === opt.value
+                    ? 'bg-[var(--register-green)] text-[var(--paper)]'
+                    : 'text-[var(--ink)] hover:bg-[var(--paper-dark)]'
                 )}
-              />
-              {realtimeConnected ? 'Live SQL sync' : 'Connecting…'}
-            </span>
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
-          <p className="mt-1 text-sm text-slate-600">
-            Transparent tracking of open issues, completed repairs, average fix
-            times, and priority street-lighting coordination zones.
-          </p>
-        </div>
 
-        <Link
-          href="/"
-          className="text-xs font-semibold text-emerald-700 hover:underline"
-        >
-          View on live map →
-        </Link>
-      </div>
-
-      {/* Demo Data Notice */}
-      {totals.demoCount > 0 && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/80 px-3.5 py-2.5 text-xs text-sky-950">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
-          <p className="leading-relaxed">
-            <strong>Includes demo data:</strong> Metrics below are computed
-            directly from Postgres SQL queries and currently include{' '}
-            <strong>{totals.demoCount}</strong> sample Karachi issues alongside
-            any live citizen reports.
-          </p>
+          <Button type="button" variant="outline" size="sm" onClick={exportCsv}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export CSV
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+          >
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            Print
+          </Button>
         </div>
-      )}
+      </header>
 
       {fetchError && (
-        <Card className="border-red-200 bg-red-50/60">
-          <CardContent className="flex items-start gap-2.5 p-4 text-sm text-red-900">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
-            <div>
-              <p className="font-semibold">Unable to load scorecard data</p>
-              <p className="text-xs text-red-800">{fetchError}</p>
-            </div>
-          </CardContent>
-        </Card>
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{fetchError}</span>
+        </div>
       )}
 
-      {/* Citywide Summary Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500">
-              Tracked Issues
-            </p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {totals.total}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Across {scorecard.length} Karachi areas
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500">Open Issues</p>
-            <p className="mt-1 text-2xl font-bold text-amber-700">
-              {totals.open}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              Pending, confirmed, or in progress
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500">Fixed Issues</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-700">
-              {totals.fixed}
-            </p>
-            <p className="mt-0.5 text-[11px] text-emerald-700 font-medium">
-              {totals.resolutionRate}% resolution rate
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-slate-500">Avg Fix Time</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">
-              {formatHours(totals.avgFixHours)}
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">
-              From report to verified fix
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Most Improved Neighborhoods (Positive civic progress — no negative rankings) */}
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-emerald-700" />
-          <h2 className="text-base font-bold text-slate-900">
-            Most Improved Neighborhoods
-          </h2>
-          <Badge variant="default" className="text-[11px]">
-            <Sparkles className="h-3 w-3" />
-            Recent fixes
-          </Badge>
+      {/* Single Ledger Summary Band (tabular-nums) */}
+      <section
+        aria-label="City summary figures"
+        className="grid grid-cols-2 divide-x divide-[var(--hairline)] rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)] sm:grid-cols-5"
+      >
+        <div className="p-4">
+          <p className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+            TOTAL FILED
+          </p>
+          <p className="mt-1 font-mono text-[26px] font-extrabold text-[var(--ink)] tabular-nums">
+            {totals.total}
+          </p>
         </div>
-
-        {mostImproved.length === 0 ? (
-          <Card>
-            <CardContent className="p-5 text-sm text-slate-500">
-              No resolved issues recorded yet. Once an authority marks an issue
-              fixed, most improved areas will appear here.
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {mostImproved.map((area, index) => {
-              const rate = Math.round(
-                (Number(area.fixed_count) /
-                  Math.max(
-                    1,
-                    Number(area.open_count) + Number(area.fixed_count)
-                  )) *
-                  100
-              );
-              return (
-                <Card
-                  key={area.area}
-                  className="border-emerald-200/80 bg-emerald-50/30"
-                >
-                  <CardHeader className="pb-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant="default">#{index + 1} Progress</Badge>
-                      <span className="text-xs font-semibold text-emerald-800">
-                        {rate}% resolved
-                      </span>
-                    </div>
-                    <CardTitle className="mt-1 text-base">{area.area}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-3 gap-2 pt-1 text-xs">
-                    <div className="rounded-lg bg-white/90 p-2 border border-emerald-100">
-                      <p className="text-[10px] text-slate-500">Fixed (7d)</p>
-                      <p className="mt-0.5 font-bold text-emerald-800">
-                        {area.fixed_last_7_days}
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-white/90 p-2 border border-emerald-100">
-                      <p className="text-[10px] text-slate-500">Total Fixed</p>
-                      <p className="mt-0.5 font-bold text-slate-900">
-                        {area.fixed_count}
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-white/90 p-2 border border-emerald-100">
-                      <p className="text-[10px] text-slate-500">Avg Fix</p>
-                      <p className="mt-0.5 font-bold text-slate-900">
-                        {formatHours(area.avg_fix_hours)}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        )}
+        <div className="p-4">
+          <p className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+            OPEN BACKLOG
+          </p>
+          <p className="mt-1 font-mono text-[26px] font-extrabold text-[var(--haldi-amber-dark)] tabular-nums">
+            {totals.open}
+          </p>
+        </div>
+        <div className="p-4">
+          <p className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+            FIXED
+          </p>
+          <p className="mt-1 font-mono text-[26px] font-extrabold text-[var(--fixed-green)] tabular-nums">
+            {totals.fixed}
+          </p>
+        </div>
+        <div className="p-4">
+          <p className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+            RESOLUTION RATE
+          </p>
+          <p className="mt-1 font-mono text-[26px] font-extrabold text-[var(--register-green)] tabular-nums">
+            {totals.rate}%
+          </p>
+        </div>
+        <div className="col-span-2 border-t border-[var(--hairline)] p-4 sm:col-span-1 sm:border-t-0">
+          <p className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
+            POLICE + POWER
+          </p>
+          <p className="mt-1 font-mono text-[26px] font-extrabold text-[var(--signal-red)] tabular-nums">
+            {initialHotspots.length}
+          </p>
+        </div>
       </section>
 
-      {/* Priority Coordination Hotspots (SQL PostGIS 150 m rule) */}
+      {/* Department Ledger Table */}
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Flame className="h-5 w-5 text-amber-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Priority Hotspots: Police + Power
-            </h2>
-            <Badge variant="warning">
-              {enrichedHotspots.length}{' '}
-              {enrichedHotspots.length === 1 ? 'pair' : 'pairs'}
-            </Badge>
-          </div>
-          <span className="text-xs text-slate-500">
-            Computed in PostGIS SQL (open crime within 150 m of an open
-            streetlight outage)
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-[21px] font-extrabold text-[var(--ink)]">
+            Department Accountability Table
+          </h2>
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+            CLICK HEADERS TO SORT
           </span>
         </div>
 
-        {enrichedHotspots.length === 0 ? (
-          <Card className="border-emerald-200 bg-emerald-50/40">
-            <CardContent className="flex items-center gap-2.5 p-4 text-sm text-emerald-900">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
-              <span>
-                No active Police + Power hotspot overlaps right now.
-              </span>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {enrichedHotspots.map((pair) => (
-              <Card
-                key={`${pair.crime_issue_id}-${pair.streetlight_issue_id}`}
-                className="border-amber-200 bg-amber-50/30"
-              >
-                <CardHeader className="pb-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge variant="warning">
-                      <Flame className="h-3 w-3" />
-                      Priority: police + power
-                    </Badge>
-                    <span className="font-mono text-xs font-semibold text-amber-900">
-                      {pair.distance_meters} m apart · {pair.crime.area}
-                    </span>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2.5 text-xs">
-                  <Link
-                    href={`/issues/${pair.crime.id}`}
-                    className="block rounded-lg border border-red-200/80 bg-white p-2.5 transition-colors hover:bg-red-50/40"
+        <div className="overflow-x-auto rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+          <table className="w-full border-collapse text-start text-[14px]">
+            <thead>
+              <tr className="border-b-2 border-[var(--ink)] bg-[var(--paper-dark)] font-mono text-[11px] uppercase tracking-wider text-[var(--ink)]">
+                <th
+                  scope="col"
+                  aria-sort={
+                    deptSort.key === 'label'
+                      ? deptSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-start"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDeptSort('label')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-red-800">
-                        {CATEGORY_META[pair.crime.category].label} (Urgency{' '}
-                        {pair.crime.urgency}/5)
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                        {STATUS_META[pair.crime.status].label}
-                        <ExternalLink className="h-3 w-3" />
-                      </span>
-                    </div>
-                    <p className="mt-1 font-medium text-slate-900">
-                      {pair.crime.title}
-                    </p>
-                  </Link>
-
-                  <Link
-                    href={`/issues/${pair.streetlight.id}`}
-                    className="block rounded-lg border border-amber-200/90 bg-white p-2.5 transition-colors hover:bg-amber-50/40"
+                    Department
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    deptSort.key === 'openCount'
+                      ? deptSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-end"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDeptSort('openCount')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-amber-900">
-                        Streetlight Outage (Urgency {pair.streetlight.urgency}/5)
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                        {STATUS_META[pair.streetlight.status].label}
-                        <ExternalLink className="h-3 w-3" />
-                      </span>
-                    </div>
-                    <p className="mt-1 font-medium text-slate-900">
-                      {pair.streetlight.title}
-                    </p>
-                  </Link>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Per-Area Breakdown Table / Cards */}
-      <section className="space-y-3">
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="h-5 w-5 text-emerald-700" />
-            <h2 className="text-base font-bold text-slate-900">
-              Neighborhood Breakdown ({sortedAreas.length})
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 sm:w-52 sm:flex-none">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search area…"
-                className="h-9 pl-8 text-xs"
-              />
-            </div>
-
-            <div className="inline-flex items-center gap-1.5">
-              <ArrowUpDown className="h-3.5 w-3.5 text-slate-400" />
-              <select
-                aria-label="Sort areas"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
-                className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-600"
-              >
-                <option value="fixed_last_7_days">Most improved (7d)</option>
-                <option value="fixed_count">Most fixed</option>
-                <option value="avg_fix_hours">Fastest fix time</option>
-                <option value="open_count">Open issues</option>
-                <option value="area">Area (A–Z)</option>
-              </select>
-            </div>
-          </div>
+                    Open
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    deptSort.key === 'fixedCount'
+                      ? deptSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-end"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDeptSort('fixedCount')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
+                  >
+                    Fixed
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    deptSort.key === 'medianDaysToFix'
+                      ? deptSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-end"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDeptSort('medianDaysToFix')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
+                  >
+                    Median Fix
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    deptSort.key === 'oldestOpenDays'
+                      ? deptSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-end"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleDeptSort('oldestOpenDays')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
+                  >
+                    Oldest Open
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col" className="px-4 py-3 text-end">
+                  7-Day Activity
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--hairline)]">
+              {deptStats.map((dept) => (
+                <tr
+                  key={dept.department}
+                  className="transition-colors hover:bg-[var(--paper-dark)]/50"
+                >
+                  <td className="px-4 py-3">
+                    <Link
+                      href={`/?dept=${encodeURIComponent(dept.department)}`}
+                      className="font-bold text-[var(--ink)] underline-offset-4 hover:text-[var(--register-green)] hover:underline"
+                    >
+                      {dict.departments[dept.department] ?? dept.label}
+                    </Link>
+                    {dept.topOpenAreas.length > 0 && (
+                      <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                        Top open:{' '}
+                        {dept.topOpenAreas
+                          .slice(0, 3)
+                          .map((a) => `${a.area} (${a.count})`)
+                          .join(', ')}
+                      </p>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-end font-mono font-bold text-[var(--haldi-amber-dark)] tabular-nums">
+                    {dept.openCount}
+                  </td>
+                  <td className="px-4 py-3 text-end font-mono font-bold text-[var(--fixed-green)] tabular-nums">
+                    {dept.fixedCount}
+                  </td>
+                  <td className="px-4 py-3 text-end font-mono text-[var(--ink)] tabular-nums">
+                    {dept.medianDaysToFix !== null
+                      ? `${dept.medianDaysToFix}d`
+                      : '—'}
+                  </td>
+                  <td
+                    className={cn(
+                      'px-4 py-3 text-end font-mono font-semibold tabular-nums',
+                      dept.oldestOpenDays >= 14
+                        ? 'text-[var(--signal-red)]'
+                        : dept.oldestOpenDays >= 7
+                          ? 'text-[var(--haldi-amber-dark)]'
+                          : 'text-[var(--ink-soft)]'
+                    )}
+                  >
+                    {dept.openCount > 0 ? `${dept.oldestOpenDays}d` : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-end">
+                    <Sparkline7d
+                      values={dept.sparkline7d}
+                      label={dept.label}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-
-        {scorecard.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center text-sm text-slate-500">
-              No civic issues found in the database yet.
-            </CardContent>
-          </Card>
-        ) : sortedAreas.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center text-sm text-slate-500">
-              No neighborhood matches &ldquo;{search}&rdquo;.
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="overflow-hidden">
-            {/* Desktop Table */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold text-slate-600">
-                  <tr>
-                    <th className="px-4 py-3">Area</th>
-                    <th className="px-4 py-3 text-right">Open</th>
-                    <th className="px-4 py-3 text-right">Fixed</th>
-                    <th className="px-4 py-3 text-right">Fixed (7d)</th>
-                    <th className="px-4 py-3 text-right">Avg Fix Time</th>
-                    <th className="px-4 py-3">Progress</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sortedAreas.map((row) => {
-                    const open = Number(row.open_count);
-                    const fixed = Number(row.fixed_count);
-                    const rate = Math.round(
-                      (fixed / Math.max(1, open + fixed)) * 100
-                    );
-                    const areaHotspotCount = hotspotAreas.get(row.area) ?? 0;
-
-                    return (
-                      <tr key={row.area} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-slate-900">
-                              {row.area}
-                            </span>
-                            {areaHotspotCount > 0 && (
-                              <Badge
-                                variant="warning"
-                                className="px-1.5 py-0 text-[10px]"
-                              >
-                                <Flame className="h-2.5 w-2.5" />
-                                Police + Power ({areaHotspotCount})
-                              </Badge>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold text-amber-800">
-                          {open}
-                        </td>
-                        <td className="px-4 py-3 text-right font-semibold text-emerald-700">
-                          {fixed}
-                        </td>
-                        <td className="px-4 py-3 text-right text-slate-700">
-                          {row.fixed_last_7_days}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono text-xs text-slate-700">
-                          {formatHours(row.avg_fix_hours)}
-                        </td>
-                        <td className="px-4 py-3 w-44">
-                          <div className="flex items-center gap-2">
-                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
-                              <div
-                                className="h-full rounded-full bg-emerald-600"
-                                style={{ width: `${rate}%` }}
-                              />
-                            </div>
-                            <span className="w-9 text-right text-xs font-medium text-slate-600">
-                              {rate}%
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile Cards */}
-            <div className="divide-y divide-slate-100 md:hidden">
-              {sortedAreas.map((row) => {
-                const open = Number(row.open_count);
-                const fixed = Number(row.fixed_count);
-                const rate = Math.round(
-                  (fixed / Math.max(1, open + fixed)) * 100
-                );
-                const areaHotspotCount = hotspotAreas.get(row.area) ?? 0;
-
-                return (
-                  <div key={row.area} className="p-4 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900">
-                        {row.area}
-                      </span>
-                      {areaHotspotCount > 0 && (
-                        <Badge
-                          variant="warning"
-                          className="px-2 py-0.5 text-[10px]"
-                        >
-                          <Flame className="h-2.5 w-2.5" />
-                          Police + Power
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 text-xs">
-                      <div>
-                        <p className="text-[11px] text-slate-500">Open</p>
-                        <p className="font-bold text-amber-800">{open}</p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-slate-500">Fixed</p>
-                        <p className="font-bold text-emerald-700">
-                          {fixed}{' '}
-                          <span className="font-normal text-slate-500">
-                            ({row.fixed_last_7_days} in 7d)
-                          </span>
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-[11px] text-slate-500">Avg Fix</p>
-                        <p className="inline-flex items-center gap-1 font-semibold text-slate-800">
-                          <Clock className="h-3 w-3 text-slate-400" />
-                          {formatHours(row.avg_fix_hours)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200">
-                        <div
-                          className="h-full rounded-full bg-emerald-600"
-                          style={{ width: `${rate}%` }}
-                        />
-                      </div>
-                      <span className="text-[11px] font-semibold text-slate-600">
-                        {rate}% resolved
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        )}
       </section>
+
+      {/* Area Scorecard Table */}
+      <section className="space-y-3">
+        <h2 className="font-display text-[21px] font-extrabold text-[var(--ink)]">
+          Karachi Neighbourhood Table
+        </h2>
+
+        <div className="overflow-x-auto rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+          <table className="w-full border-collapse text-start text-[14px]">
+            <thead>
+              <tr className="border-b-2 border-[var(--ink)] bg-[var(--paper-dark)] font-mono text-[11px] uppercase tracking-wider text-[var(--ink)]">
+                <th
+                  scope="col"
+                  aria-sort={
+                    areaSort.key === 'area'
+                      ? areaSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-start"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleAreaSort('area')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
+                  >
+                    Area
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    areaSort.key === 'openCount'
+                      ? areaSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-end"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleAreaSort('openCount')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
+                  >
+                    Open
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    areaSort.key === 'fixedCount'
+                      ? areaSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-end"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleAreaSort('fixedCount')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
+                  >
+                    Fixed
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    areaSort.key === 'resolutionRate'
+                      ? areaSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-end"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleAreaSort('resolutionRate')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
+                  >
+                    Solved %
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th
+                  scope="col"
+                  aria-sort={
+                    areaSort.key === 'oldestOpenDays'
+                      ? areaSort.dir === 'asc'
+                        ? 'ascending'
+                        : 'descending'
+                      : 'none'
+                  }
+                  className="px-4 py-3 text-end"
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleAreaSort('oldestOpenDays')}
+                    className="inline-flex items-center gap-1 font-bold hover:text-[var(--register-green)] cursor-pointer"
+                  >
+                    Oldest Open
+                    <ArrowUpDown className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                </th>
+                <th scope="col" className="px-4 py-3 text-start">
+                  Pending Departments
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--hairline)]">
+              {areaStats.map((area) => (
+                <tr
+                  key={area.area}
+                  className="transition-colors hover:bg-[var(--paper-dark)]/50"
+                >
+                  <td className="px-4 py-3 font-bold text-[var(--ink)]">
+                    <Link
+                      href={`/?area=${encodeURIComponent(area.area)}`}
+                      className="underline-offset-4 hover:text-[var(--register-green)] hover:underline"
+                    >
+                      {area.area}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3 text-end font-mono font-bold text-[var(--haldi-amber-dark)] tabular-nums">
+                    {area.openCount}
+                  </td>
+                  <td className="px-4 py-3 text-end font-mono font-bold text-[var(--fixed-green)] tabular-nums">
+                    {area.fixedCount}
+                  </td>
+                  <td className="px-4 py-3 text-end font-mono font-semibold text-[var(--ink)] tabular-nums">
+                    {area.resolutionRate}%
+                  </td>
+                  <td
+                    className={cn(
+                      'px-4 py-3 text-end font-mono tabular-nums',
+                      area.oldestOpenDays >= 14
+                        ? 'font-bold text-[var(--signal-red)]'
+                        : 'text-[var(--ink-soft)]'
+                    )}
+                  >
+                    {area.openCount > 0 ? `${area.oldestOpenDays}d` : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-[12px] text-[var(--ink-soft)]">
+                    {area.openDepartments.length > 0
+                      ? area.openDepartments
+                          .map((d) => `${d.label} (${d.openCount})`)
+                          .join(' · ')
+                      : 'All resolved'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {totals.demoCount > 0 && (
+        <p className="text-[12px] text-[var(--ink-muted)]">
+          Note: Current totals include sample Karachi reports for demonstration
+          alongside live citizen filings.
+        </p>
+      )}
     </div>
   );
 }

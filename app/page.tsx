@@ -1,48 +1,32 @@
-import Link from 'next/link';
-import { AlertCircle } from 'lucide-react';
+import * as React from 'react';
+import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import type { HotspotPairRow, IssueRow } from '@/lib/types/database';
 import { IssuesMapExplorer } from '@/components/map/issues-map-explorer';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { RegisterPageSkeleton } from '@/components/ui/skeleton-register';
+
+export const metadata: Metadata = {
+  title: 'Karachi Live Civic Map & Register',
+  description:
+    'Gali ka masla, sab ke saamne. Browse open manholes, dead streetlights, broken roads, garbage, and street safety reports across Karachi on the live register.',
+};
 
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   if (!isSupabaseConfigured()) {
     return (
-      <div className="mx-auto max-w-xl py-6">
-        <Card className="border-amber-200 bg-amber-50/60">
-          <CardHeader>
-            <div className="flex items-center gap-2 text-amber-800">
-              <AlertCircle className="h-5 w-5" />
-              <CardTitle className="text-amber-950">
-                Supabase environment variables required
-              </CardTitle>
-            </div>
-            <CardDescription className="text-amber-900">
-              Add your Supabase credentials to{' '}
-              <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-xs">
-                .env.local
-              </code>{' '}
-              and restart the server to load the live Karachi civic map.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href="/auth"
-              className="text-sm font-semibold text-emerald-700 hover:underline"
-            >
-              Open Account &amp; Setup →
-            </Link>
-          </CardContent>
-        </Card>
+      <div className="mx-auto max-w-xl px-4 py-12">
+        <div className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+          <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
+            Live civic register is currently unavailable
+          </h1>
+          <p className="mt-2 text-[14px] text-[var(--ink-soft)]">
+            Please try again shortly. For urgent emergencies in Karachi, call
+            Police 15 or Rescue 1122.
+          </p>
+        </div>
       </div>
     );
   }
@@ -76,14 +60,16 @@ export default async function HomePage() {
     fetchError =
       error instanceof Error
         ? error.message
-        : 'Unexpected error loading issues from Supabase.';
+        : 'Unable to load the live civic register right now.';
   }
 
   return (
-    <IssuesMapExplorer
-      initialIssues={issues}
-      initialHotspots={hotspots}
-      fetchError={fetchError}
-    />
+    <React.Suspense fallback={<RegisterPageSkeleton />}>
+      <IssuesMapExplorer
+        initialIssues={issues}
+        initialHotspots={hotspots}
+        fetchError={fetchError}
+      />
+    </React.Suspense>
   );
 }

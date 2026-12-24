@@ -1,101 +1,231 @@
 @import "tailwindcss";
 
 :root {
-  /* MeraMohalla Brand Palette — Extracted from Official Logo (Forest Green + Civic Green + Warm Orange) */
-  --color-forest: #0A4D2A;
-  --color-forest-deep: #06331C;
-  --color-civic-green: #0E8A3E;
-  --color-orange: #EA580C;
-  --color-orange-warm: #F59E0B;
-  --color-mint-soft: #E6F2EA;
-  --color-orange-soft: #FFF4E8;
-  --color-urgent: #DC2626;
+  /* MeraMohalla — Karachi Mohalla Noticeboard & Municipal Register Tokens */
+  --paper: #F6F1E7;
+  --paper-surface: #FBF8F1;
+  --paper-card: #FBF8F1;
+  --paper-ruled: #EDE5D4;
+  --paper-dark: #EDE5D4;
+  --ink: #1A1D1A;
+  --ink-soft: #363C36;
+  --ink-muted: #4E554E;
+  --register-green: #14532D;
+  --register-green-dark: #0E3D21;
+  --register-green-tint: rgba(20, 83, 45, 0.09);
+  --signal-red: #C0392B;
+  --signal-red-tint: rgba(192, 57, 43, 0.10);
+  --haldi-amber: #D97706;
+  --haldi-amber-dark: #92400E;
+  --haldi-amber-tint: rgba(217, 119, 6, 0.12);
+  --fixed-green: #15803D;
+  --fixed-green-tint: rgba(21, 128, 61, 0.10);
+  --hairline: #D8D0BE;
 
-  /* Semantic Master Tokens (Public Citizen App — Accessible Light Green & Orange) */
-  --color-primary: #0A4D2A;
-  --color-on-primary: #FFFFFF;
-  --color-secondary: #E6F2EA;
-  --color-on-secondary: #06331C;
-  --color-accent: #EA580C;
-  --color-on-accent: #FFFFFF;
-  --color-background: #F4F8F4;
-  --color-foreground: #062E1B;
-  --color-card: #FFFFFF;
-  --color-card-foreground: #062E1B;
-  --color-muted: #EBF3ED;
-  --color-muted-foreground: #3F584A;
-  --color-border: #D5E4DA;
-  --color-destructive: #DC2626;
-  --color-on-destructive: #FFFFFF;
-  --color-ring: #0A4D2A;
+  --shadow-register: 2px 2px 0 rgba(26, 29, 26, 0.12);
+  --shadow-register-hover: 4px 4px 0 rgba(26, 29, 26, 0.18);
 
-  /* Separated Authority Operations Console (Dark Forest OLED, Density 8) */
-  --ops-bg: #061A12;
-  --ops-surface: #0B261B;
-  --ops-card: #103224;
-  --ops-fg: #F4FBF7;
-  --ops-muted: #173F2E;
-  --ops-muted-fg: #9BC0AD;
-  --ops-border: #275842;
-  --ops-accent: #F97316;
-  --ops-on-accent: #061A12;
-  --ops-green: #22C55E;
-  --ops-destructive: #EF4444;
-  --ops-ring: #FB923C;
+  --radius-register: 4px;
+  --header-height: 4rem;
+  --mobile-nav-height: 4rem;
 
-  --header-height: 4.5rem;
-  --mobile-nav-height: 4.75rem;
+  --font-display: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
 }
 
 @theme inline {
-  --color-background: var(--color-background);
-  --color-foreground: var(--color-foreground);
-  --color-card: var(--color-card);
-  --color-card-foreground: var(--color-card-foreground);
-  --color-muted: var(--color-muted);
-  --color-muted-foreground: var(--color-muted-foreground);
-  --color-border: var(--color-border);
-  --color-primary: var(--color-primary);
-  --color-primary-foreground: var(--color-on-primary);
-  --color-accent: var(--color-accent);
-  --color-accent-foreground: var(--color-on-accent);
-  --color-secondary: var(--color-secondary);
-  --color-secondary-foreground: var(--color-on-secondary);
-  --color-destructive: var(--color-destructive);
-  --color-destructive-foreground: var(--color-on-destructive);
-  --font-sans: 'Atkinson Hyperlegible', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Noto Sans', 'Noto Nastaliq Urdu', system-ui, sans-serif;
-  --font-mono: 'Fira Code', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-card: var(--paper-surface);
+  --color-card-foreground: var(--ink);
+  --color-muted: var(--paper-ruled);
+  --color-muted-foreground: var(--ink-muted);
+  --color-border: var(--hairline);
+  --color-primary: var(--register-green);
+  --color-primary-foreground: #FBF8F1;
+  --color-destructive: var(--signal-red);
+  --color-destructive-foreground: #FBF8F1;
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
 }
 
 @layer base {
   html {
     font-size: 16px;
-    /* WCAG 2.2 AA Focus Not Obscured */
     scroll-padding-top: calc(var(--header-height) + 1rem);
     scroll-padding-bottom: calc(var(--mobile-nav-height) + 1rem);
   }
 
   body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-    font-family: var(--font-sans);
-    line-height: 1.5;
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
   }
 
-  :focus-visible {
-    outline: 3px solid var(--color-ring);
-    outline-offset: 2px;
+  html[dir='rtl'] body {
+    font-family: var(--font-urdu);
+    line-height: 2;
   }
 
-  [data-theme="ops"] :focus-visible {
-    outline: 3px solid var(--ops-ring);
+  :focus-visible {
+    outline: 2px solid var(--ink);
     outline-offset: 2px;
   }
 }
 
+/* Type utilities following strict scale & signage rules */
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+html[dir='rtl'] .font-display {
+  font-family: var(--font-urdu);
+  letter-spacing: 0;
+  line-height: 1.9;
+}
+
+.font-urdu {
+  font-family: var(--font-urdu);
+  line-height: 2;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-kicker {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+}
+
+html[dir='rtl'] .section-kicker {
+  font-family: var(--font-urdu);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+
+/* Municipal Register Card Surface */
+.register-card {
+  background-color: var(--paper-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-register);
+  box-shadow: var(--shadow-register);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .register-card-interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-register-hover);
+  }
+}
+
+/* Architectural hatched paper empty photo plate */
+.paper-hatch {
+  background-color: var(--paper);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 9px,
+    rgba(26, 29, 26, 0.055) 9px,
+    rgba(26, 29, 26, 0.055) 10px
+  );
+}
+
+/* Paper highlight sweep when clicking a pin on the map */
+@keyframes paper-sweep {
+  0% {
+    background-color: rgba(217, 119, 6, 0.24);
+  }
+  100% {
+    background-color: var(--paper-surface);
+  }
+}
+
+.animate-paper-sweep {
+  animation: paper-sweep 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Paper shimmer skeleton */
+@keyframes paper-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.paper-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--paper-ruled) 25%,
+    var(--paper-surface) 50%,
+    var(--paper-ruled) 75%
+  );
+  background-size: 200% 100%;
+  animation: paper-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Live "Aaj ka Mohalla" ticker */
+@keyframes mohalla-ticker {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: mohalla-ticker 48s linear infinite;
+}
+
+.ticker-wrap:hover .ticker-track,
+.ticker-wrap:focus-within .ticker-track,
+.ticker-wrap:active .ticker-track {
+  animation-play-state: paused;
+}
+
+/* Subtle urgency-5 pulse (opacity only, 2s) */
+@keyframes urgency-five-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.pin-urgency-5 {
+  animation: urgency-five-pulse 2s ease-in-out infinite;
+}
+
+/* Stamp straightens on card hover (desktop only) */
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .rubber-stamp-rotate {
+    transform: rotate(0deg) !important;
+  }
+}
+
+/* Reduced motion: collapse animations to instant / opacity-only */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -105,12 +235,34 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  .ticker-track {
+    animation: none !important;
+  }
+  .pin-urgency-5 {
+    animation: none !important;
+  }
+}
+
+@keyframes pin-drop {
+  0% {
+    transform: translateY(-10px) scale(0.75);
+    opacity: 0;
+  }
+  70% {
+    transform: translateY(2px) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
 }
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Thin ledger scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -119,34 +271,54 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(10, 77, 42, 0.28);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(10, 77, 42, 0.5);
+  background: rgba(26, 29, 26, 0.25);
+  border-radius: 2px;
 }
 
-/* Leaflet MeraMohalla styling */
+/* Leaflet map register styling */
 .meramohalla-pin {
   background: transparent;
   border: none;
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 1rem;
-  border: 1px solid #D5E4DA;
-  box-shadow:
-    0 16px 32px -8px rgb(6 51 28 / 0.18),
-    0 6px 12px -4px rgb(6 51 28 / 0.08);
+  border-radius: 4px;
+  background: var(--paper-surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  box-shadow: 3px 3px 0 rgba(26, 29, 26, 0.22);
+}
+
+.leaflet-popup-tip {
+  background: var(--paper-surface);
+  border: 1px solid var(--ink);
 }
 
 .leaflet-popup-content {
-  margin: 0.85rem 1rem;
+  margin: 0.75rem 0.9rem;
 }
 
 .leaflet-control-zoom a {
-  width: 36px !important;
-  height: 36px !important;
-  line-height: 36px !important;
-  color: #0A4D2A !important;
+  border-radius: 2px !important;
+  background-color: var(--paper-surface) !important;
+  color: var(--ink) !important;
+  border-color: var(--hairline) !important;
+}
+
+/* Print stylesheet for City Stats newspaper ledger */
+@media print {
+  header,
+  footer,
+  nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .register-card {
+    box-shadow: none !important;
+    border-color: #000000 !important;
+  }
 }
