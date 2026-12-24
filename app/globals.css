@@ -1,0 +1,152 @@
+@import "tailwindcss";
+
+:root {
+  /* MeraMohalla Brand Palette — Extracted from Official Logo (Forest Green + Civic Green + Warm Orange) */
+  --color-forest: #0A4D2A;
+  --color-forest-deep: #06331C;
+  --color-civic-green: #0E8A3E;
+  --color-orange: #EA580C;
+  --color-orange-warm: #F59E0B;
+  --color-mint-soft: #E6F2EA;
+  --color-orange-soft: #FFF4E8;
+  --color-urgent: #DC2626;
+
+  /* Semantic Master Tokens (Public Citizen App — Accessible Light Green & Orange) */
+  --color-primary: #0A4D2A;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #E6F2EA;
+  --color-on-secondary: #06331C;
+  --color-accent: #EA580C;
+  --color-on-accent: #FFFFFF;
+  --color-background: #F4F8F4;
+  --color-foreground: #062E1B;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #062E1B;
+  --color-muted: #EBF3ED;
+  --color-muted-foreground: #3F584A;
+  --color-border: #D5E4DA;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #0A4D2A;
+
+  /* Separated Authority Operations Console (Dark Forest OLED, Density 8) */
+  --ops-bg: #061A12;
+  --ops-surface: #0B261B;
+  --ops-card: #103224;
+  --ops-fg: #F4FBF7;
+  --ops-muted: #173F2E;
+  --ops-muted-fg: #9BC0AD;
+  --ops-border: #275842;
+  --ops-accent: #F97316;
+  --ops-on-accent: #061A12;
+  --ops-green: #22C55E;
+  --ops-destructive: #EF4444;
+  --ops-ring: #FB923C;
+
+  --header-height: 4.5rem;
+  --mobile-nav-height: 4.75rem;
+}
+
+@theme inline {
+  --color-background: var(--color-background);
+  --color-foreground: var(--color-foreground);
+  --color-card: var(--color-card);
+  --color-card-foreground: var(--color-card-foreground);
+  --color-muted: var(--color-muted);
+  --color-muted-foreground: var(--color-muted-foreground);
+  --color-border: var(--color-border);
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color-on-primary);
+  --color-accent: var(--color-accent);
+  --color-accent-foreground: var(--color-on-accent);
+  --color-secondary: var(--color-secondary);
+  --color-secondary-foreground: var(--color-on-secondary);
+  --color-destructive: var(--color-destructive);
+  --color-destructive-foreground: var(--color-on-destructive);
+  --font-sans: 'Atkinson Hyperlegible', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Noto Sans', 'Noto Nastaliq Urdu', system-ui, sans-serif;
+  --font-mono: 'Fira Code', ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+    /* WCAG 2.2 AA Focus Not Obscured */
+    scroll-padding-top: calc(var(--header-height) + 1rem);
+    scroll-padding-bottom: calc(var(--mobile-nav-height) + 1rem);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  [data-theme="ops"] :focus-visible {
+    outline: 3px solid var(--ops-ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(10, 77, 42, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(10, 77, 42, 0.5);
+}
+
+/* Leaflet MeraMohalla styling */
+.meramohalla-pin {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 1rem;
+  border: 1px solid #D5E4DA;
+  box-shadow:
+    0 16px 32px -8px rgb(6 51 28 / 0.18),
+    0 6px 12px -4px rgb(6 51 28 / 0.08);
+}
+
+.leaflet-popup-content {
+  margin: 0.85rem 1rem;
+}
+
+.leaflet-control-zoom a {
+  width: 36px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  color: #0A4D2A !important;
+}
