@@ -1,0 +1,51 @@
+# Deploy MeraMohalla to Cloud Run.
+# Build-time public vars come from substitutions; server secrets stay in
+# Secret Manager / Cloud Run env vars, never in this file.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg
+      - NEXT_PUBLIC_SUPABASE_URL=${_NEXT_PUBLIC_SUPABASE_URL}
+      - --build-arg
+      - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${_NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+      - -t
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/mera-mohalla/app:${SHORT_SHA}
+      - .
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/mera-mohalla/app:${SHORT_SHA}
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - mera-mohalla
+      - --image
+      - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/mera-mohalla/app:${SHORT_SHA}
+      - --region
+      - ${_REGION}
+      - --platform
+      - managed
+      - --allow-unauthenticated
+      - --port
+      - "8080"
+      - --memory
+      - 512Mi
+      - --cpu
+      - "1"
+      - --min-instances
+      - "0"
+      - --max-instances
+      - "3"
+      - --set-secrets
+      - SUPABASE_SECRET_KEY=supabase-secret-key:latest,GOOGLE_VERTEX_API_KEY=google-vertex-api-key:latest
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/mera-mohalla/app:${SHORT_SHA}
+substitutions:
+  _REGION: asia-south1
+  _NEXT_PUBLIC_SUPABASE_URL: ""
+  _NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ""
+options:
+  logging: CLOUD_LOGGING_ONLY
