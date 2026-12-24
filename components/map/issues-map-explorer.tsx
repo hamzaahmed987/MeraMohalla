@@ -433,34 +433,27 @@ export function IssuesMapExplorer({
 
   return (
     <div className="space-y-0">
-      {/* Compact Headline Band + Official Logo + Global Search (above the fold, map immediately below) */}
-      <section className="border-b border-[var(--hairline)] bg-[var(--paper)] px-4 py-4 sm:px-6">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex max-w-2xl items-center gap-3.5">
-            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[4px] border border-[var(--ink)] bg-white p-1 shadow-[2px_2px_0_rgba(26,29,26,0.14)] sm:h-16 sm:w-16">
-              <Image
-                src="/logo.png"
-                alt="MeraMohalla Karachi logo"
-                width={64}
-                height={64}
-                priority
-                className="h-full w-full object-contain"
-              />
+      {/* Compact Headline Band + Global Search (above the fold, map immediately below) */}
+      <section className="px-4 pb-2 pt-8 sm:px-6 sm:pt-12">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex max-w-2xl items-center gap-4">
+            <div className="hidden h-16 w-16 shrink-0 overflow-hidden rounded-3xl bg-white p-1 shadow-[var(--shadow-soft)] sm:block">
+              <Image src="/logo.png" alt="MeraMohalla Karachi logo" width={64} height={64} priority className="h-full w-full object-contain" />
             </div>
             <div>
-              <h1 className="font-display text-[22px] font-extrabold leading-[1.12] tracking-[-0.02em] text-[var(--ink)] sm:text-[30px]">
-                {dict.home.headline}
-              </h1>
-              <p className="mt-1 text-[13px] leading-[1.5] text-[var(--ink-soft)] sm:text-[15px]">
-                {dict.home.subheadline}
-              </p>
+            <h1 className="font-display text-[30px] font-extrabold leading-[1.08] tracking-[-0.02em] text-[var(--ink)] sm:text-[40px]">
+              {dict.home.headline}
+            </h1>
+            <p className="mt-3 max-w-xl text-[15px] leading-[1.6] text-[var(--ink-muted)] sm:text-[16px]">
+              {dict.home.subheadline}
+            </p>
             </div>
           </div>
 
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto lg:min-w-[440px]">
             <div className="relative flex-1">
               <Search
-                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                className="pointer-events-none absolute start-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
                 aria-hidden="true"
               />
               <input
@@ -472,14 +465,14 @@ export function IssuesMapExplorer({
                   trackCivicEvent('filter_used', { kind: 'search' });
                 }}
                 placeholder={dict.home.searchPlaceholder}
-                className="min-h-[44px] w-full rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] pe-9 ps-9 text-[14px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus-visible:outline-2 focus-visible:outline-[var(--ink)]"
+                className="min-h-[50px] w-full rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] pe-10 ps-11 text-[14px] text-[var(--ink)] shadow-[var(--shadow-soft)] transition duration-200 ease-out placeholder:text-[var(--ink-muted)] hover:border-[var(--ink-muted)] focus-visible:border-[var(--register-green)] focus-visible:outline-2 focus-visible:outline-[var(--register-green)]"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label="Clear search"
                   onClick={() => setSearchQuery('')}
-                  className="absolute end-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--paper-dark)] hover:text-[var(--ink)] cursor-pointer"
+                  className="absolute end-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[var(--ink-muted)] transition duration-200 ease-out hover:bg-[var(--paper-ruled)] hover:text-[var(--ink)] cursor-pointer"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -499,7 +492,7 @@ export function IssuesMapExplorer({
       {/* Sticky Filter Toolbar */}
       <section
         aria-label="Filter civic register"
-        className="sticky top-[60px] z-30 border-b border-[var(--hairline)] bg-[var(--paper-dark)]/95 px-4 py-2.5 backdrop-blur-xs sm:px-6"
+        className="sticky top-[64px] z-30 bg-[var(--paper)]/85 px-4 py-3 backdrop-blur-md sm:px-6"
       >
         <div className="mx-auto max-w-[1440px] space-y-2.5">
           {/* Category Chips (999px pill shape ONLY here + map pins) */}
@@ -512,10 +505,10 @@ export function IssuesMapExplorer({
                 trackCivicEvent('filter_used', { category: 'all' });
               }}
               className={cn(
-                'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition-colors cursor-pointer',
+                'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition duration-200 ease-out cursor-pointer',
                 categoryFilter === 'all'
-                  ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
-                  : 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink)] hover:border-[var(--ink)]'
+                  ? 'border-[var(--register-green)] bg-[var(--register-green)] text-white shadow-[var(--shadow-soft)]'
+                  : 'border-[var(--hairline)] bg-[var(--paper-surface)] text-[var(--ink-soft)] hover:border-[var(--register-green)] hover:text-[var(--register-green)]'
               )}
             >
               <span>{dict.home.allCategories}</span>
@@ -537,10 +530,10 @@ export function IssuesMapExplorer({
                     trackCivicEvent('filter_used', { category });
                   }}
                   className={cn(
-                    'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors cursor-pointer',
+                    'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition duration-200 ease-out cursor-pointer',
                     active
-                      ? 'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]'
-                      : 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink)] hover:border-[var(--ink)]'
+                      ? 'border-[var(--register-green)] bg-[var(--register-green)] text-white shadow-[var(--shadow-soft)]'
+                      : 'border-[var(--hairline)] bg-[var(--paper-surface)] text-[var(--ink-soft)] hover:border-[var(--register-green)] hover:text-[var(--register-green)]'
                   )}
                 >
                   <CategoryGlyph
@@ -565,7 +558,7 @@ export function IssuesMapExplorer({
                 setStatusFilter(e.target.value as StatusFilter);
                 trackCivicEvent('filter_used', { status: e.target.value });
               }}
-              className="min-h-[38px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+              className="min-h-[40px] cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
             >
               <option value="all">{dict.home.allStatuses}</option>
               <option value="open">{dict.home.openOnly}</option>
@@ -584,7 +577,7 @@ export function IssuesMapExplorer({
                 setAreaFilter(e.target.value);
                 trackCivicEvent('filter_used', { area: e.target.value });
               }}
-              className="min-h-[38px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+              className="min-h-[40px] cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
             >
               <option value="all">{dict.home.allAreas}</option>
               {areas.map((area) => (
@@ -601,7 +594,7 @@ export function IssuesMapExplorer({
                 setDepartmentFilter(e.target.value);
                 trackCivicEvent('filter_used', { department: e.target.value });
               }}
-              className="min-h-[38px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+              className="min-h-[40px] cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
             >
               <option value="all">{dict.home.allDepartments}</option>
               {DEPARTMENTS.map((dept) => (
@@ -615,7 +608,7 @@ export function IssuesMapExplorer({
               aria-label="Sort reports"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as SortMode)}
-              className="min-h-[38px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)]"
+              className="min-h-[40px] cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
             >
               <option value="newest">{dict.home.sortNewest}</option>
               <option value="urgent">{dict.home.sortUrgent}</option>
@@ -628,7 +621,7 @@ export function IssuesMapExplorer({
               aria-pressed={hotspotsOnly}
               onClick={() => setHotspotsOnly((prev) => !prev)}
               className={cn(
-                'inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border px-3 text-[12px] font-semibold transition-colors cursor-pointer',
+                'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold transition duration-200 ease-out cursor-pointer',
                 hotspotsOnly
                   ? 'border-[var(--haldi-amber)] bg-[var(--haldi-amber)] text-[var(--paper)]'
                   : 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink)] hover:border-[var(--haldi-amber)]'
@@ -645,7 +638,7 @@ export function IssuesMapExplorer({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex min-h-[38px] items-center gap-1 rounded-[4px] px-2.5 text-[12px] font-semibold text-[var(--signal-red)] underline-offset-4 hover:underline cursor-pointer"
+                className="inline-flex min-h-[40px] items-center gap-1 rounded-xl px-2.5 text-[12px] font-semibold text-[var(--signal-red)] underline-offset-4 hover:underline cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{dict.home.resetFilters}</span>
@@ -694,7 +687,7 @@ export function IssuesMapExplorer({
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="min-h-[36px] rounded-[4px] border border-[var(--signal-red)] bg-[var(--paper-card)] px-3 text-[12px] font-bold text-[var(--signal-red)] hover:bg-[var(--signal-red)] hover:text-[var(--paper)] cursor-pointer"
+              className="min-h-[36px] rounded-xl border border-[var(--signal-red)] bg-[var(--paper-card)] px-3 text-[12px] font-bold text-[var(--signal-red)] hover:bg-[var(--signal-red)] hover:text-[var(--paper)] cursor-pointer"
             >
               Retry
             </button>
@@ -703,11 +696,11 @@ export function IssuesMapExplorer({
       )}
 
       {/* Mobile Map / Register List Toggle */}
-      <div className="border-b border-[var(--hairline)] bg-[var(--paper-card)] p-2 lg:hidden">
+      <div className="px-4 pb-1 pt-2 lg:hidden">
         <div
           role="tablist"
           aria-label="Map or list view"
-          className="grid grid-cols-2 gap-1.5"
+          className="grid grid-cols-2 gap-1 rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] p-1 shadow-[var(--shadow-soft)]"
         >
           <button
             type="button"
@@ -715,10 +708,10 @@ export function IssuesMapExplorer({
             aria-selected={mobileView === 'map'}
             onClick={() => setMobileView('map')}
             className={cn(
-              'min-h-[44px] rounded-[4px] border text-[13px] font-bold transition-colors cursor-pointer',
+              'min-h-[44px] rounded-full text-[13px] font-bold transition duration-200 ease-out cursor-pointer',
               mobileView === 'map'
-                ? 'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]'
-                : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
+                ? 'bg-[var(--register-green)] text-white shadow-[var(--shadow-soft)]'
+                : 'text-[var(--ink-soft)] hover:text-[var(--register-green)]'
             )}
           >
             {dict.home.mapTab} ({filteredIssues.length})
@@ -729,10 +722,10 @@ export function IssuesMapExplorer({
             aria-selected={mobileView === 'list'}
             onClick={() => setMobileView('list')}
             className={cn(
-              'min-h-[44px] rounded-[4px] border text-[13px] font-bold transition-colors cursor-pointer',
+              'min-h-[44px] rounded-full text-[13px] font-bold transition duration-200 ease-out cursor-pointer',
               mobileView === 'list'
-                ? 'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]'
-                : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
+                ? 'bg-[var(--register-green)] text-white shadow-[var(--shadow-soft)]'
+                : 'text-[var(--ink-soft)] hover:text-[var(--register-green)]'
             )}
           >
             {dict.home.listTab} ({filteredIssues.length})
@@ -742,10 +735,10 @@ export function IssuesMapExplorer({
 
       {/* Edge-to-Edge Live Map + Independent-Scroll Complaint Slips Split */}
       <section
-        aria-label="Karachi live civic map and complaint slips"
-        className="border-b-2 border-[var(--ink)] bg-[var(--paper)]"
+        aria-label="Karachi live civic map and reports"
+        className="px-3 pb-4 pt-2 sm:px-6"
       >
-        <div className="mx-auto grid max-w-[1440px] grid-cols-1 lg:grid-cols-12">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-1 overflow-hidden rounded-[24px] border border-[var(--hairline)] bg-[var(--paper-surface)] shadow-[var(--shadow-soft)] lg:grid-cols-12">
           {/* Map Column */}
           <div
             className={cn(
@@ -776,7 +769,7 @@ export function IssuesMapExplorer({
                   type="button"
                   onClick={handleLocateMe}
                   disabled={locating}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.2)] hover:bg-[var(--paper-dark)] cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)]/95 px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] backdrop-blur-sm transition duration-200 ease-out hover:text-[var(--register-green)] cursor-pointer"
                 >
                   <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{locating ? '…' : dict.home.nearMe}</span>
@@ -788,7 +781,7 @@ export function IssuesMapExplorer({
                     setSelectedIssueId(null);
                     setResetSignal((n) => n + 1);
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-2.5 text-[12px] font-semibold text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.2)] hover:bg-[var(--paper-dark)] cursor-pointer"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)]/95 px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] backdrop-blur-sm transition duration-200 ease-out hover:text-[var(--register-green)] cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{dict.home.resetView}</span>
@@ -798,10 +791,10 @@ export function IssuesMapExplorer({
                   aria-pressed={nightMode}
                   onClick={() => setNightMode((prev) => !prev)}
                   className={cn(
-                    'inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[12px] font-semibold shadow-[2px_2px_0_rgba(26,29,26,0.2)] cursor-pointer',
+                    'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold shadow-[var(--shadow-soft)] backdrop-blur-sm transition duration-200 ease-out cursor-pointer',
                     nightMode
                       ? 'border-[var(--haldi-amber)] bg-[var(--ink)] text-[var(--haldi-amber)]'
-                      : 'border-[var(--ink)] bg-[var(--paper-card)] text-[var(--ink)] hover:bg-[var(--paper-dark)]'
+                      : 'border-[var(--hairline)] bg-[var(--paper-surface)]/95 text-[var(--ink-soft)] hover:text-[var(--register-green)]'
                   )}
                 >
                   {nightMode ? (
@@ -818,10 +811,10 @@ export function IssuesMapExplorer({
                   aria-pressed={showAreaOverlays}
                   onClick={() => setShowAreaOverlays((prev) => !prev)}
                   className={cn(
-                    'inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[12px] font-semibold shadow-[2px_2px_0_rgba(26,29,26,0.2)] cursor-pointer',
+                    'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-semibold shadow-[var(--shadow-soft)] backdrop-blur-sm transition duration-200 ease-out cursor-pointer',
                     showAreaOverlays
                       ? 'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]'
-                      : 'border-[var(--ink)] bg-[var(--paper-card)] text-[var(--ink)]'
+                      : 'border-[var(--hairline)] bg-[var(--paper-surface)]/95 text-[var(--ink-soft)] hover:text-[var(--register-green)]'
                   )}
                 >
                   <Layers className="h-3.5 w-3.5" aria-hidden="true" />
@@ -830,7 +823,7 @@ export function IssuesMapExplorer({
               </div>
 
               {/* Compact Paper Legend Plate (Bottom Left) */}
-              <div className="pointer-events-none absolute bottom-3 start-3 z-[400] hidden max-w-[320px] rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)]/95 px-3 py-2 text-[11px] text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.18)] sm:block">
+              <div className="pointer-events-none absolute bottom-3 start-3 z-[400] hidden max-w-[320px] rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)]/92 px-4 py-2 text-[11px] text-[var(--ink-soft)] shadow-[var(--shadow-soft)] backdrop-blur-sm sm:block">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
                   <span className="inline-flex items-center gap-1">
                     <span className="h-2.5 w-2.5 rounded-full bg-[var(--signal-red)]" />
@@ -856,13 +849,13 @@ export function IssuesMapExplorer({
           {/* Independent-Scroll Register Complaint Slips Column */}
           <div
             className={cn(
-              'flex flex-col bg-[var(--paper)] lg:col-span-5 lg:max-h-[660px] xl:col-span-4',
+              'flex flex-col bg-[var(--paper)]/60 lg:col-span-5 lg:max-h-[660px] xl:col-span-4',
               mobileView !== 'list' && 'hidden lg:flex'
             )}
           >
             {filteredIssues.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-                <div className="paper-hatch flex h-24 w-full max-w-[260px] items-center justify-center rounded-[4px] border border-[var(--hairline)]">
+                <div className="paper-hatch flex h-24 w-full max-w-[260px] items-center justify-center rounded-xl border border-[var(--hairline)]">
                   <CategoryGlyph
                     category="other"
                     className="h-10 w-10 text-[var(--ink-muted)]"
@@ -886,9 +879,9 @@ export function IssuesMapExplorer({
                 )}
               </div>
             ) : (
-              <div className="flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
+              <div className="flex-1 space-y-3.5 overflow-y-auto p-3.5 sm:p-5">
                 <AnimatePresence mode="popLayout">
-                  {visibleIssues.map((issue) => {
+                  {visibleIssues.map((issue, issueIndex) => {
                     const code = formatTrackingCode(issue.id);
                     const days = getDaysOpen(
                       issue.created_at,
@@ -913,7 +906,8 @@ export function IssuesMapExplorer({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.98 }}
                         transition={{
-                          duration: 0.22,
+                          duration: 0.28,
+                          delay: Math.min(issueIndex, 8) * 0.035,
                           ease: [0.22, 1, 0.36, 1],
                         }}
                         ref={(el) => {
@@ -921,7 +915,7 @@ export function IssuesMapExplorer({
                           else cardRefs.current.delete(issue.id);
                         }}
                         className={cn(
-                          'register-card group relative rounded-[4px] border bg-[var(--paper-card)] p-3.5 shadow-[2px_2px_0_rgba(26,29,26,0.12)]',
+                          'register-card register-card-interactive group relative rounded-2xl border bg-[var(--paper-card)] p-4 sm:p-5',
                           isSelected
                             ? 'border-[var(--register-green)] ring-1 ring-[var(--register-green)]'
                             : 'border-[var(--hairline)]',
@@ -929,7 +923,7 @@ export function IssuesMapExplorer({
                         )}
                       >
                         {/* Overlapping Rubber Status Stamp (top-right) */}
-                        <div className="pointer-events-none absolute -top-2 end-2.5 z-10">
+                        <div className="pointer-events-none absolute -top-2.5 end-3.5 z-10">
                           <StatusStamp
                             status={issue.status}
                             size="sm"
@@ -960,7 +954,7 @@ export function IssuesMapExplorer({
                         {/* Clickable Slip Link (strictly NO nested interactive elements) */}
                         <Link
                           href={`/issues/${code}`}
-                          className="mt-2 block focus-visible:outline-2 focus-visible:outline-[var(--ink)]"
+                          className="mt-2 block focus-visible:outline-2 focus-visible:outline-[var(--register-green)]"
                         >
                           <h2 className="font-display text-[16px] font-bold leading-snug text-[var(--ink)] group-hover:text-[var(--register-green)]">
                             {issue.title}
@@ -981,7 +975,7 @@ export function IssuesMapExplorer({
                         </Link>
 
                         {/* Register Ledger Footer Strip */}
-                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] pt-2 text-[12px]">
+                        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)]/70 pt-3 text-[12px]">
                           <div className="min-w-0">
                             <p className="truncate font-semibold text-[var(--ink)]">
                               {issue.area}{' '}
@@ -1021,7 +1015,7 @@ export function IssuesMapExplorer({
                         </div>
 
                         {/* Secondary Focus Pin Action (sibling, not nested inside Link) */}
-                        <div className="mt-2 flex items-center justify-between border-t border-dashed border-[var(--hairline)] pt-1.5 text-[11px]">
+                        <div className="mt-2.5 flex items-center justify-between pt-1 text-[12px]">
                           <button
                             type="button"
                             onClick={() => {
@@ -1048,7 +1042,7 @@ export function IssuesMapExplorer({
                   <button
                     type="button"
                     onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
-                    className="min-h-[44px] w-full rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] text-[13px] font-bold text-[var(--ink)] hover:bg-[var(--paper-dark)] cursor-pointer"
+                    className="min-h-[48px] w-full rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] text-[13px] font-bold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)] cursor-pointer"
                   >
                     Load more slips ({filteredIssues.length - visibleLimit}{' '}
                     remaining)
@@ -1062,15 +1056,15 @@ export function IssuesMapExplorer({
 
       {/* Plain Citizen Sample Notice (zero developer terms) */}
       {hasDemoData && (
-        <div className="border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2 text-center text-[12px] text-[var(--ink-soft)]">
+        <div className="px-4 py-2 text-center text-[12px] text-[var(--ink-muted)]">
           {dict.home.sampleNotice}
         </div>
       )}
 
       {/* Mohalla Scorecard & Departments Strip (Single Appearance — No Triple Repetition) */}
-      <section className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 sm:px-6">
+      <section className="mx-auto max-w-[1200px] space-y-12 px-4 py-12 sm:px-6 sm:py-16">
         <div className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[var(--ink)] pb-3">
+          <div className="flex flex-wrap items-end justify-between gap-3 pb-1">
             <div>
               <h2 className="font-display text-[21px] font-extrabold text-[var(--ink)] sm:text-[26px]">
                 {dict.home.scorecardHeading}
@@ -1089,8 +1083,8 @@ export function IssuesMapExplorer({
 
           <div className="grid gap-6 lg:grid-cols-2">
             {/* Top Areas by Open Issues */}
-            <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
-              <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5">
+            <div className="overflow-hidden rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)]">
+              <div className="flex items-center justify-between border-b border-[var(--hairline)]/70 px-5 py-3.5">
                 <h3 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
                   Areas by Open Workload
                 </h3>
@@ -1107,7 +1101,7 @@ export function IssuesMapExplorer({
                       setAreaFilter(area.area);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[var(--paper-dark)]/60 cursor-pointer"
+                    className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-start transition duration-200 ease-out hover:bg-[var(--register-green-tint)]/60 cursor-pointer"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-bold text-[var(--ink)]">
@@ -1144,8 +1138,8 @@ export function IssuesMapExplorer({
             </div>
 
             {/* Departments with Median Days-to-Fix */}
-            <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
-              <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5">
+            <div className="overflow-hidden rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)]">
+              <div className="flex items-center justify-between border-b border-[var(--hairline)]/70 px-5 py-3.5">
                 <h3 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
                   Department Queue &amp; Median Fix Time
                 </h3>
@@ -1162,7 +1156,7 @@ export function IssuesMapExplorer({
                       setDepartmentFilter(dept.department);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-[var(--paper-dark)]/60 cursor-pointer"
+                    className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-start transition duration-200 ease-out hover:bg-[var(--register-green-tint)]/60 cursor-pointer"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-bold text-[var(--ink)]">
@@ -1184,7 +1178,7 @@ export function IssuesMapExplorer({
                       >
                         {dept.openCount} open
                       </span>
-                      <span className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 text-[11px] text-[var(--ink-soft)]">
+                      <span className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 text-[11px] text-[var(--ink-soft)]">
                         {dept.medianDaysToFix !== null
                           ? `${dept.medianDaysToFix}d med`
                           : '—'}
@@ -1198,7 +1192,7 @@ export function IssuesMapExplorer({
         </div>
 
         {/* Kaise Kaam Karta Hai — 3 Numbered Register Entries */}
-        <div className="border-t border-[var(--hairline)] pt-8">
+        <div className="pt-2">
           <h2 className="font-display text-[21px] font-extrabold text-[var(--ink)]">
             {dict.home.howHeading}
           </h2>
@@ -1206,12 +1200,12 @@ export function IssuesMapExplorer({
             {dict.home.steps.map((step, idx) => (
               <li
                 key={step.title}
-                className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[2px_2px_0_rgba(26,29,26,0.12)]"
+                className="register-card register-card-interactive rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-6"
               >
-                <span className="font-mono text-[12px] font-bold text-[var(--register-green)]">
-                  0{idx + 1} / REGISTER ENTRY
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--register-green-tint)] font-mono text-[13px] font-bold text-[var(--register-green)]">
+                  {idx + 1}
                 </span>
-                <h3 className="mt-1 font-display text-[17px] font-bold leading-snug text-[var(--ink)]">
+                <h3 className="mt-4 font-display text-[17px] font-bold leading-snug text-[var(--ink)]">
                   {step.title}
                 </h3>
                 <p className="mt-1.5 text-[14px] leading-[1.55] text-[var(--ink-soft)]">

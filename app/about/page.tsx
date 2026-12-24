@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-6 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+      <section className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]">
         <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--register-green)]">
           ABOUT THE REGISTER
         </p>
@@ -47,7 +47,7 @@ export default function AboutPage() {
         ].map((item) => (
           <div
             key={item.num}
-            className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[2px_2px_0_rgba(26,29,26,0.12)]"
+            className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[var(--shadow-soft)]"
           >
             <p className="font-mono text-[13px] font-bold text-[var(--register-green)]">
               {item.num}
@@ -62,7 +62,7 @@ export default function AboutPage() {
         ))}
       </section>
 
-      <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-6 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+      <section className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]">
         <h2 className="font-display text-[21px] font-bold text-[var(--ink)]">
           Independent platform — not an emergency line
         </h2>

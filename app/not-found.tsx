@@ -21,7 +21,7 @@ const POPULAR_AREAS = [
 export default function NotFound() {
   return (
     <div className="mx-auto max-w-2xl space-y-6 py-8">
-      <div className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[3px_3px_0_rgba(26,29,26,0.16)] sm:p-8">
+      <div className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)] sm:p-8">
         <div className="flex items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
           <div>
             <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--signal-red)]">
@@ -33,7 +33,7 @@ export default function NotFound() {
           </div>
           <span
             aria-hidden="true"
-            className="shrink-0 -rotate-3 rounded-[3px] border-2 border-[var(--signal-red)] px-2.5 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-[var(--signal-red)]"
+            className="shrink-0 -rotate-3 rounded-lg border-2 border-[var(--signal-red)] px-2.5 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-[var(--signal-red)]"
           >
             404
           </span>
@@ -69,7 +69,7 @@ export default function NotFound() {
               <Link
                 key={area}
                 href={`/?area=${encodeURIComponent(area)}`}
-                className="inline-flex min-h-[38px] items-center rounded-full border border-[var(--hairline)] bg-[var(--paper)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--register-green)] hover:bg-[var(--register-green)] hover:text-[var(--paper)]"
+                className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--hairline)] bg-[var(--paper)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:bg-[var(--register-green)] hover:text-[var(--paper)]"
               >
                 {area}
               </Link>

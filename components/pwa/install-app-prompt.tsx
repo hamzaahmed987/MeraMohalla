@@ -208,7 +208,7 @@ export function PwaInstallProvider({
           aria-label="Add MeraMohalla to Home Screen"
           className="no-print fixed inset-x-3 bottom-[68px] z-30 md:hidden"
         >
-          <div className="flex items-center justify-between gap-2.5 rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-3 py-2.5 text-[var(--ink)] shadow-[3px_3px_0_rgba(26,29,26,0.22)]">
+          <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-3 py-2.5 text-[var(--ink)] shadow-[var(--shadow-soft)]">
             <div className="min-w-0">
               <p className="truncate text-[13px] font-bold text-[var(--ink)]">
                 Phone par MeraMohalla save karein
@@ -222,7 +222,7 @@ export function PwaInstallProvider({
               <button
                 type="button"
                 onClick={() => void triggerInstall()}
-                className="min-h-[40px] whitespace-nowrap rounded-[4px] border border-[var(--register-green)] bg-[var(--register-green)] px-3 text-[12px] font-bold text-[var(--paper)] hover:bg-[var(--register-green-dark)] cursor-pointer"
+                className="min-h-[40px] whitespace-nowrap rounded-xl border border-[var(--register-green)] bg-[var(--register-green)] px-3 text-[12px] font-bold text-[var(--paper)] hover:bg-[var(--register-green-dark)] cursor-pointer"
               >
                 Add
               </button>
@@ -230,7 +230,7 @@ export function PwaInstallProvider({
                 type="button"
                 aria-label="Dismiss install banner"
                 onClick={dismissBanner}
-                className="flex h-10 w-10 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--paper-dark)] hover:text-[var(--ink)] cursor-pointer"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--paper-dark)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -244,7 +244,7 @@ export function PwaInstallProvider({
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-[4px] border border-[var(--ink)] bg-[var(--register-green)] px-4 py-2 text-[12px] font-bold text-[var(--paper)] shadow-[3px_3px_0_rgba(26,29,26,0.25)]"
+          className="no-print fixed bottom-20 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-transparent bg-[var(--register-green)] px-4 py-2 text-[12px] font-bold text-[var(--paper)] shadow-[var(--shadow-soft)]"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>MeraMohalla added to your home screen.</span>
@@ -261,7 +261,7 @@ export function PwaInstallProvider({
           onClick={() => setGuideOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-5 text-[var(--ink)] shadow-[4px_4px_0_rgba(26,29,26,0.28)]"
+            className="w-full max-w-md rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 text-[var(--ink)] shadow-[var(--shadow-soft)]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3 border-b border-[var(--hairline)] pb-3">
@@ -280,7 +280,7 @@ export function PwaInstallProvider({
                 type="button"
                 aria-label="Close install guide"
                 onClick={() => setGuideOpen(false)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] text-[var(--ink-muted)] hover:bg-[var(--paper-dark)] hover:text-[var(--ink)] cursor-pointer"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--paper-dark)] hover:text-[var(--ink)] cursor-pointer"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -289,7 +289,7 @@ export function PwaInstallProvider({
             {isIos ? (
               <ol className="mt-4 space-y-3 text-[15px] text-[var(--ink)]">
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-xl bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
                     1
                   </span>
                   <span>
@@ -301,7 +301,7 @@ export function PwaInstallProvider({
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-xl bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
                     2
                   </span>
                   <span>
@@ -317,7 +317,7 @@ export function PwaInstallProvider({
             ) : (
               <ol className="mt-4 space-y-3 text-[15px] text-[var(--ink)]">
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-xl bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
                     1
                   </span>
                   <span>
@@ -325,7 +325,7 @@ export function PwaInstallProvider({
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-xl bg-[var(--register-green)] font-mono text-[12px] font-bold text-[var(--paper)]">
                     2
                   </span>
                   <span>
@@ -339,7 +339,7 @@ export function PwaInstallProvider({
             <button
               type="button"
               onClick={() => setGuideOpen(false)}
-              className="mt-5 min-h-[44px] w-full rounded-[4px] border border-[var(--register-green)] bg-[var(--register-green)] px-4 text-[14px] font-bold text-[var(--paper)] hover:bg-[var(--register-green-dark)] cursor-pointer"
+              className="mt-5 min-h-[44px] w-full rounded-xl border border-[var(--register-green)] bg-[var(--register-green)] px-4 text-[14px] font-bold text-[var(--paper)] hover:bg-[var(--register-green-dark)] cursor-pointer"
             >
               Samajh aa gaya / Got it
             </button>
@@ -366,7 +366,7 @@ export function InstallAppButton({
       type="button"
       onClick={() => void triggerInstall()}
       className={cn(
-        'inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-4 text-[13px] font-semibold text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.12)] transition-colors hover:bg-[var(--ink)] hover:text-[var(--paper)] cursor-pointer',
+        'inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-4 text-[13px] font-semibold text-[var(--ink)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:bg-[var(--ink)] hover:text-[var(--paper)] cursor-pointer',
         className
       )}
     >

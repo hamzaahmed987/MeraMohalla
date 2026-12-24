@@ -188,7 +188,7 @@ export default async function IssueDetailPage({
         {auth?.role === 'authority' && (
           <Link
             href="/dashboard"
-            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-3 font-mono text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--paper-dark)]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-3 font-mono text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--paper-dark)]"
           >
             <ShieldCheck
               className="h-4 w-4 text-[var(--register-green)]"
@@ -200,7 +200,7 @@ export default async function IssueDetailPage({
       </div>
 
       {/* Main Municipal Complaint Slip */}
-      <article className="relative rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-5 shadow-[4px_4px_0_rgba(26,29,26,0.16)] sm:p-7">
+      <article className="relative rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-7">
         {/* Top Register Header + Overlapping Rubber Stamp */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
           <div className="space-y-1.5">
@@ -240,7 +240,7 @@ export default async function IssueDetailPage({
 
         {/* Hotspot Warning Strip */}
         {isHotspot && (
-          <div className="mt-4 flex items-start gap-2 rounded-[4px] border border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--haldi-amber-dark)]">
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--haldi-amber-dark)]">
             <Flame className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               Police + Power dark zone — an open safety incident is within 150 m
@@ -345,7 +345,7 @@ export default async function IssueDetailPage({
       />
 
       {/* Scroll-Drawing Public Timeline */}
-      <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[2px_2px_0_rgba(26,29,26,0.12)] sm:p-6">
+      <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
         <div className="mb-4 border-b border-[var(--hairline)] pb-3">
           <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
             Public Record Timeline
@@ -359,7 +359,7 @@ export default async function IssueDetailPage({
 
       {/* Nearby Open Issues in Same Area */}
       {nearbyAreaIssues && nearbyAreaIssues.length > 0 && (
-        <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+        <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)]">
           <div className="border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5">
             <h2 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
               Other Open Reports in {issue.area}
@@ -372,7 +372,7 @@ export default async function IssueDetailPage({
                 <li key={other.id}>
                   <Link
                     href={`/issues/${otherCode}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-[var(--paper-dark)]/60"
+                    className="flex items-center justify-between gap-3 px-4 py-3 transition duration-200 ease-out hover:bg-[var(--paper-dark)]/60"
                   >
                     <div className="min-w-0">
                       <p className="font-mono text-[11px] font-bold text-[var(--register-green)]">

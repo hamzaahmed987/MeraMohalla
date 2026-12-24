@@ -63,7 +63,7 @@ export function IssuePhotosCard({
 
   if (authorizedPhotoCount === 0) {
     return (
-      <div className="flex items-start gap-2.5 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-3 text-[13px] text-[var(--ink-soft)]">
+      <div className="flex items-start gap-2.5 rounded-xl border border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-3 text-[13px] text-[var(--ink-soft)]">
         <Lock
           className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
           aria-hidden="true"
@@ -79,7 +79,7 @@ export function IssuePhotosCard({
   }
 
   return (
-    <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[2px_2px_0_rgba(26,29,26,0.12)] space-y-3">
+    <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-3">
         <div className="flex items-center gap-2">
           <Camera
@@ -124,7 +124,7 @@ export function IssuePhotosCard({
             {photos.map((item) => (
               <figure
                 key={item.reportId}
-                className="overflow-hidden rounded-[4px] border border-[var(--ink)] bg-[var(--paper)]"
+                className="overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--paper)]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -164,7 +164,7 @@ export function IssuePhotosCard({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] px-3 py-2 text-[13px] text-[var(--signal-red)]"
+          className="flex items-start gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] px-3 py-2 text-[13px] text-[var(--signal-red)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>

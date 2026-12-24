@@ -46,7 +46,7 @@ export function EvidencePlate({
   return (
     <figure
       className={cn(
-        'overflow-hidden rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)]',
+        'overflow-hidden rounded-xl border border-[var(--hairline)] bg-[var(--paper)]',
         className
       )}
     >

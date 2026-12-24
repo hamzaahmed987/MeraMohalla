@@ -20,7 +20,7 @@ export default async function ScorecardPage() {
   if (!isSupabaseConfigured()) {
     return (
       <div className="mx-auto max-w-xl py-8">
-        <div className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+        <div className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]">
           <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
             City Stats ledger is temporarily unavailable
           </h1>

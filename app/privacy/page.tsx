@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-6 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+      <section className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]">
         <p className="font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-[var(--register-green)]">
           PRIVACY &amp; SAFETY RULES
         </p>
@@ -25,7 +25,7 @@ export default function PrivacyPage() {
       </section>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+        <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)]">
           <h2 className="font-display text-[17px] font-bold text-[var(--register-green)]">
             Shown on the Public Register
           </h2>
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
           </ul>
         </section>
 
-        <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+        <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)]">
           <h2 className="font-display text-[17px] font-bold text-[var(--signal-red)]">
             Kept Private &amp; Protected
           </h2>

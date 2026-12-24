@@ -157,7 +157,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Header */}
-      <header className="border-b-2 border-[var(--ink)] pb-4">
+      <header className="border-b border-[var(--hairline)] pb-4">
         <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
           PUBLIC SLIP LOOKUP · KARACHI REGISTER
         </p>
@@ -172,7 +172,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
       {/* Search Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-4 shadow-[2px_2px_0_rgba(26,29,26,0.12)] sm:p-5"
+        className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[var(--shadow-soft)] sm:p-5"
       >
         <label
           htmlFor="track-code-input"
@@ -209,7 +209,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
                 setQuery(sample);
                 void lookupCode(sample);
               }}
-              className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--register-green)] hover:border-[var(--register-green)] cursor-pointer"
+              className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--register-green)] hover:border-[var(--register-green)] cursor-pointer"
             >
               {sample}
             </button>
@@ -219,7 +219,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
         {error && (
           <div
             role="alert"
-            className="mt-3 flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
+            className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -234,7 +234,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-5 shadow-[3px_3px_0_rgba(26,29,26,0.18)] sm:p-6"
+          className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-6"
         >
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
             <div className="space-y-1">
@@ -393,7 +393,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
       )}
 
       {/* Meri Reports (Current Device + Session) */}
-      <section className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+      <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)]">
         <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-3">
           <h2 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
             {dict.track.myReportsTitle}
@@ -433,7 +433,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
                 </div>
                 <Link
                   href={`/issues/${slip.code}`}
-                  className="inline-flex min-h-[38px] items-center rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-3 font-mono text-[12px] font-bold text-[var(--ink)] hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
+                  className="inline-flex min-h-[40px] items-center rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-3 font-mono text-[12px] font-bold text-[var(--ink)] hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
                 >
                   Open →
                 </Link>

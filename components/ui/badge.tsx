@@ -3,24 +3,24 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 whitespace-nowrap rounded-[4px] border px-2 py-0.5 text-[12px] font-semibold tracking-tight transition-colors',
+  'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold tracking-tight transition duration-200 ease-out',
   {
     variants: {
       variant: {
         default:
-          'border-[var(--register-green)] bg-[var(--register-green)] text-[var(--paper)]',
+          'bg-[var(--register-green)] text-white',
         secondary:
-          'border-[var(--hairline)] bg-[var(--paper-dark)] text-[var(--ink)]',
+          'bg-[var(--paper-ruled)] text-[var(--ink-soft)]',
         outline:
-          'border-[var(--ink-soft)] bg-[var(--paper-card)] text-[var(--ink)]',
+          'border border-[var(--hairline)] bg-[var(--paper-surface)] text-[var(--ink-soft)]',
         warning:
-          'border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] text-[var(--haldi-amber-dark)]',
+          'bg-[var(--haldi-amber-tint)] text-[var(--haldi-amber-dark)]',
         danger:
-          'border-[var(--signal-red)] bg-[var(--signal-red-tint)] text-[var(--signal-red)]',
+          'bg-[var(--signal-red-tint)] text-[var(--signal-red)]',
         fixed:
-          'border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] text-[var(--fixed-green)]',
+          'bg-[var(--fixed-green-tint)] text-[var(--fixed-green)]',
         info:
-          'border-[var(--register-green)] bg-[var(--register-green-tint)] text-[var(--register-green)]',
+          'bg-[var(--register-green-tint)] text-[var(--register-green)]',
       },
     },
     defaultVariants: {

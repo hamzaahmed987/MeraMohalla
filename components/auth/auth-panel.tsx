@@ -145,7 +145,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
 
   if (!isConfigured) {
     return (
-      <div className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-6">
+      <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-6">
         <p className="text-[14px] text-[var(--ink-soft)]">
           Sign-in service is temporarily unavailable.
         </p>
@@ -157,7 +157,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
     <div className="space-y-5">
       {/* Active Session Card */}
       {user && (
-        <section className="rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-5 shadow-[3px_3px_0_rgba(26,29,26,0.14)]">
+        <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               {user.role === 'authority' ? (
@@ -220,7 +220,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
       )}
 
       {/* Email Sign-In / Sign-Up Form */}
-      <section className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-5 shadow-[2px_2px_0_rgba(26,29,26,0.12)] sm:p-6">
+      <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
         <div
           role="tablist"
           aria-label="Sign in or register"
@@ -235,9 +235,9 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
               setError(null);
             }}
             className={cn(
-              'min-h-[42px] rounded-[4px] border text-[13px] font-bold transition-colors cursor-pointer',
+              'min-h-[42px] rounded-xl border text-[13px] font-bold transition duration-200 ease-out cursor-pointer',
               mode === 'signin'
-                ? 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)]'
+                ? 'border-transparent bg-[var(--register-green)] text-[var(--paper)]'
                 : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
             )}
           >
@@ -252,9 +252,9 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
               setError(null);
             }}
             className={cn(
-              'min-h-[42px] rounded-[4px] border text-[13px] font-bold transition-colors cursor-pointer',
+              'min-h-[42px] rounded-xl border text-[13px] font-bold transition duration-200 ease-out cursor-pointer',
               mode === 'signup'
-                ? 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)]'
+                ? 'border-transparent bg-[var(--register-green)] text-[var(--paper)]'
                 : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
             )}
           >
@@ -272,9 +272,9 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
                   aria-pressed={accountType === 'citizen'}
                   onClick={() => setAccountType('citizen')}
                   className={cn(
-                    'min-h-[44px] rounded-[4px] border px-3 text-[13px] font-bold cursor-pointer',
+                    'min-h-[44px] rounded-xl border px-3 text-[13px] font-bold cursor-pointer',
                     accountType === 'citizen'
-                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
+                      ? 'border-transparent bg-[var(--register-green)] text-[var(--paper)]'
                       : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
                   )}
                 >
@@ -285,9 +285,9 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
                   aria-pressed={accountType === 'authority'}
                   onClick={() => setAccountType('authority')}
                   className={cn(
-                    'min-h-[44px] rounded-[4px] border px-3 text-[13px] font-bold cursor-pointer',
+                    'min-h-[44px] rounded-xl border px-3 text-[13px] font-bold cursor-pointer',
                     accountType === 'authority'
-                      ? 'border-[var(--ink)] bg-[var(--ink)] text-[var(--paper)]'
+                      ? 'border-transparent bg-[var(--register-green)] text-[var(--paper)]'
                       : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
                   )}
                 >
@@ -302,7 +302,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
                     id="signup-department"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="min-h-[44px] w-full rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-3 text-[14px] font-semibold text-[var(--ink)]"
+                    className="min-h-[44px] w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-3 text-[14px] font-semibold text-[var(--ink)]"
                   >
                     {ALL_AUTHORITY_DEPARTMENTS.map((d) => (
                       <option key={d.id} value={d.id}>
@@ -346,7 +346,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
+              className="flex items-start gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
@@ -356,7 +356,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
           {message && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-[4px] border border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] p-3 text-[13px] font-semibold text-[var(--fixed-green)]"
+              className="flex items-start gap-2 rounded-xl border border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] p-3 text-[13px] font-semibold text-[var(--fixed-green)]"
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{message}</span>

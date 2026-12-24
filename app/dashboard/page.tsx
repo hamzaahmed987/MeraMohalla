@@ -18,7 +18,7 @@ export default async function DashboardPage() {
   if (!isSupabaseConfigured()) {
     return (
       <div className="mx-auto max-w-xl py-8">
-        <div className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-6">
+        <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-6">
           <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
             Department Desk is temporarily unavailable
           </h1>

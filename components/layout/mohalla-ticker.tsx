@@ -29,13 +29,13 @@ export function MohallaTicker({ items }: MohallaTickerProps) {
   return (
     <div
       aria-label="Latest open mohalla reports"
-      className="no-print border-b border-[var(--hairline)] bg-[var(--paper-dark)] text-[var(--ink)]"
+      className="no-print border-b border-[var(--hairline)]/60 bg-[var(--paper-surface)]/70 text-[var(--ink)]"
     >
       <div className="mx-auto flex max-w-[1440px] items-stretch overflow-hidden">
-        <div className="z-10 flex shrink-0 items-center gap-2 border-e border-[var(--hairline)] bg-[var(--ink)] px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--paper)]">
+        <div className="z-10 flex shrink-0 items-center gap-2 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--register-green)]">
           <span
             aria-hidden="true"
-            className="h-2 w-2 rounded-full bg-[var(--haldi-amber)]"
+            className="h-2 w-2 rounded-full bg-[var(--fixed-green)]"
           />
           <span className="font-mono whitespace-nowrap">{dict.ticker.label}</span>
         </div>
@@ -56,7 +56,7 @@ export function MohallaTicker({ items }: MohallaTickerProps) {
                 <Link
                   key={`${item.id}-${idx}`}
                   href={`/issues/${code}`}
-                  className="inline-flex items-center gap-2 border-e border-[var(--hairline)] px-4 font-mono text-[12px] text-[var(--ink)] transition-colors hover:bg-[var(--paper-card)] hover:text-[var(--register-green)]"
+                  className="inline-flex items-center gap-2 px-4 font-mono text-[12px] text-[var(--ink-soft)] transition duration-200 ease-out hover:text-[var(--register-green)]"
                 >
                   <span
                     className={

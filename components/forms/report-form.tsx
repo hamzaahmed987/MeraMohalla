@@ -598,7 +598,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[4px_4px_0_rgba(26,29,26,0.18)]"
+          className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]"
         >
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
             <div>
@@ -617,7 +617,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
             to the existing Karachi register slip:
           </p>
 
-          <div className="mt-4 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-4 py-3 font-mono text-[22px] font-bold tracking-wider text-[var(--register-green)]">
+          <div className="mt-4 rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-4 py-3 font-mono text-[22px] font-bold tracking-wider text-[var(--register-green)]">
             {confirmedNearbyCode}
           </div>
 
@@ -655,7 +655,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
           initial={{ opacity: 0, y: 24, rotate: -0.6 }}
           animate={{ opacity: 1, y: 0, rotate: 0 }}
           transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-          className="relative rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[4px_4px_0_rgba(26,29,26,0.2)] sm:p-7"
+          className="relative rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)] sm:p-7"
         >
           {/* Perforated Parchi Header */}
           <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-dashed border-[var(--hairline)] pb-4">
@@ -682,7 +682,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                   damping: 26,
                   delay: 0.1,
                 }}
-                className="inline-block rounded-[3px] border-2 border-[var(--register-green)] bg-[var(--register-green-tint)] px-3 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-[var(--register-green)] shadow-[inset_0_0_0_2px_var(--paper-card)]"
+                className="inline-block rounded-lg border-2 border-[var(--register-green)] bg-[var(--register-green-tint)] px-3 py-1 font-mono text-[12px] font-bold uppercase tracking-[0.1em] text-[var(--register-green)] shadow-[inset_0_0_0_2px_var(--paper-card)]"
               >
                 {dict.report.successStamp}
               </motion.span>
@@ -692,7 +692,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
           {outcome.triageState === 'triaged' && outcome.issue ? (
             <div className="mt-5 space-y-4">
               {/* Big Mono Tracking Code Plate */}
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--ink)] bg-[var(--paper)] px-4 py-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-4 py-3.5">
                 <div>
                   <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-[var(--ink-muted)]">
                     TRACKING SLIP NUMBER
@@ -788,7 +788,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
               </div>
 
               {/* Contextual Home Screen Shortcut Prompt after first report */}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-dark)] p-3.5">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--hairline)] bg-[var(--paper-dark)] p-3.5">
                 <p className="text-[13px] text-[var(--ink-soft)]">
                   Keep MeraMohalla on your home screen to check updates on{' '}
                   <strong className="font-mono text-[var(--ink)]">
@@ -847,7 +847,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Header Block */}
-      <header className="border-b-2 border-[var(--ink)] pb-4">
+      <header className="border-b border-[var(--hairline)] pb-4">
         <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
           SHIKAYAT PARCHI · NO SIGN-UP REQUIRED
         </p>
@@ -863,7 +863,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
       {draftNotice && (
         <div
           role="status"
-          className="flex items-center justify-between gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-dark)] px-3.5 py-2 text-[13px] text-[var(--ink-soft)]"
+          className="flex items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--paper-dark)] px-3.5 py-2 text-[13px] text-[var(--ink-soft)]"
         >
           <span>{dict.report.draftRestored}</span>
           <button
@@ -906,9 +906,9 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
               }}
               aria-current={active ? 'step' : undefined}
               className={cn(
-                'min-h-[44px] rounded-[4px] border px-3 py-2 text-start font-mono text-[12px] font-bold transition-colors cursor-pointer',
+                'min-h-[44px] rounded-xl border px-3 py-2 text-start font-mono text-[12px] font-bold transition duration-200 ease-out cursor-pointer',
                 active
-                  ? 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)] shadow-[2px_2px_0_rgba(26,29,26,0.2)]'
+                  ? 'border-transparent bg-[var(--register-green)] text-[var(--paper)] shadow-[var(--shadow-soft)]'
                   : completed
                     ? 'border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] text-[var(--fixed-green)]'
                     : 'border-[var(--hairline)] bg-[var(--paper-card)] text-[var(--ink-muted)]'
@@ -924,7 +924,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-5 shadow-[3px_3px_0_rgba(26,29,26,0.14)] sm:p-6"
+        className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-8"
       >
         <AnimatePresence mode="wait">
           {step === 1 && (
@@ -954,12 +954,12 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                           setStepError(null);
                         }}
                         className={cn(
-                          'flex min-h-[82px] flex-col items-center justify-center gap-2 rounded-[4px] border p-3 text-center transition-all cursor-pointer',
+                          'flex min-h-[82px] flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center transition-all cursor-pointer',
                           selected
                             ? isDanger
-                              ? 'border-[var(--signal-red)] bg-[var(--signal-red)] text-[var(--paper)] shadow-[2px_2px_0_rgba(26,29,26,0.25)]'
-                              : 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)] shadow-[2px_2px_0_rgba(26,29,26,0.25)]'
-                            : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)]'
+                              ? 'border-[var(--signal-red)] bg-[var(--signal-red)] text-[var(--paper)] shadow-[var(--shadow-soft)]'
+                              : 'border-transparent bg-[var(--register-green)] text-[var(--paper)] shadow-[var(--shadow-soft)]'
+                            : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--hairline)]'
                         )}
                       >
                         <CategoryGlyph
@@ -979,7 +979,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
               {isCrimeCategory && (
                 <div
                   role="alert"
-                  className="rounded-[4px] border-2 border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-4 text-[var(--ink)]"
+                  className="rounded-xl border-2 border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-4 text-[var(--ink)]"
                 >
                   <div className="flex items-start gap-3">
                     <ShieldAlert
@@ -995,7 +995,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                       </p>
                       <a
                         href="tel:15"
-                        className="inline-flex min-h-[40px] items-center gap-2 rounded-[4px] bg-[var(--signal-red)] px-3.5 text-[13px] font-bold text-[var(--paper)] hover:opacity-90"
+                        className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[var(--signal-red)] px-3.5 text-[13px] font-bold text-[var(--paper)] hover:opacity-90"
                       >
                         <PhoneCall className="h-4 w-4" aria-hidden="true" />
                         Call Police 15
@@ -1032,13 +1032,13 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                   </Button>
 
                   {photo && (
-                    <div className="flex items-center gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5 text-[12px]">
+                    <div className="flex items-center gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5 text-[12px]">
                       {photoPreviewUrl && (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
                           src={photoPreviewUrl}
                           alt="Selected evidence preview"
-                          className="h-8 w-8 rounded-[2px] object-cover"
+                          className="h-8 w-8 rounded-md object-cover"
                         />
                       )}
                       <span className="max-w-[180px] truncate font-mono">
@@ -1136,7 +1136,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                 ))}
               </div>
 
-              <div className="h-[280px] w-full overflow-hidden rounded-[4px] border border-[var(--ink)]">
+              <div className="h-[280px] w-full overflow-hidden rounded-2xl border border-[var(--hairline)] shadow-[var(--shadow-soft)]">
                 <LocationPickerMap
                   lat={coords.lat}
                   lng={coords.lng}
@@ -1152,7 +1152,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
 
               {/* Live Nearby 200m Duplicate Check */}
               {nearbyMatches.length > 0 && (
-                <div className="rounded-[4px] border-2 border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] p-4">
+                <div className="rounded-xl border-2 border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] p-4">
                   <p className="font-display text-[15px] font-bold text-[var(--ink)]">
                     {dict.report.nearbyDuplicateTitle}
                   </p>
@@ -1160,7 +1160,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                     {nearbyMatches.map((match) => (
                       <div
                         key={match.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-3"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-3"
                       >
                         <div className="min-w-0">
                           <p className="font-mono text-[11px] font-bold text-[var(--register-green)]">
@@ -1252,10 +1252,10 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                       type="button"
                       onClick={toggleVoiceInput}
                       className={cn(
-                        'inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border px-2.5 text-[12px] font-semibold cursor-pointer',
+                        'inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border px-2.5 text-[12px] font-semibold cursor-pointer',
                         listening
                           ? 'border-[var(--signal-red)] bg-[var(--signal-red)] text-[var(--paper)]'
-                          : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)]'
+                          : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--hairline)]'
                       )}
                     >
                       {listening ? (
@@ -1283,7 +1283,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                   }}
                   placeholder={dict.report.descriptionPlaceholder}
                   maxLength={820}
-                  className="w-full rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[15px] leading-[1.55] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus-visible:border-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--ink)]"
+                  className="w-full rounded-2xl border border-[var(--hairline)] bg-[var(--paper-surface)] p-4 text-[15px] leading-[1.55] text-[var(--ink)] shadow-[var(--shadow-soft)] transition duration-200 ease-out placeholder:text-[var(--ink-muted)] hover:border-[var(--ink-muted)] focus-visible:border-[var(--register-green)] focus-visible:outline-2 focus-visible:outline-[var(--register-green)]"
                 />
                 <div className="flex items-center justify-between font-mono text-[11px] text-[var(--ink-muted)]">
                   <span>
@@ -1306,14 +1306,14 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                         aria-pressed={active}
                         onClick={() => setUrgency(level)}
                         className={cn(
-                          'min-h-[44px] rounded-[4px] border font-mono text-[15px] font-bold transition-colors cursor-pointer',
+                          'min-h-[44px] rounded-xl border font-mono text-[15px] font-bold transition duration-200 ease-out cursor-pointer',
                           active
                             ? level >= 5
                               ? 'border-[var(--signal-red)] bg-[var(--signal-red)] text-[var(--paper)]'
                               : level >= 4
                                 ? 'border-[var(--haldi-amber)] bg-[var(--haldi-amber)] text-[var(--paper)]'
-                                : 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)]'
-                            : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)]'
+                                : 'border-transparent bg-[var(--register-green)] text-[var(--paper)]'
+                            : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--hairline)]'
                         )}
                       >
                         {level}
@@ -1338,7 +1338,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
               {submitError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
+                  className="flex items-start gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
                 >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>{submitError}</span>
@@ -1369,7 +1369,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
 
       {/* Pending Retry Queue (if user has an un-published draft from earlier) */}
       {reports.some((r) => r.triage_state === 'pending_triage') && (
-        <section className="rounded-[4px] border border-[var(--haldi-amber)] bg-[var(--paper-card)] p-4 shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+        <section className="rounded-xl border border-[var(--haldi-amber)] bg-[var(--paper-card)] p-4 shadow-[var(--shadow-soft)]">
           <h2 className="font-display text-[16px] font-bold text-[var(--ink)]">
             Saved Reports Waiting to Publish
           </h2>
@@ -1379,7 +1379,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
               .map((rep) => (
                 <div
                   key={rep.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[13px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[13px]"
                 >
                   <p className="line-clamp-1 flex-1 text-[var(--ink)]">
                     {rep.raw_text}

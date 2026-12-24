@@ -78,7 +78,7 @@ export function AuthoritySignInWall({
 
   return (
     <div className="mx-auto max-w-md py-6">
-      <div className="rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-6 shadow-[4px_4px_0_rgba(26,29,26,0.16)]">
+      <div className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]">
         <div className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--register-green)]">
           <Lock className="h-3.5 w-3.5" aria-hidden="true" />
           <span>RESTRICTED ACCESS · DEPARTMENT DESK</span>
@@ -93,7 +93,7 @@ export function AuthoritySignInWall({
         </p>
 
         {signedInAsCitizen && (
-          <div className="mt-4 flex items-center justify-between gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[12px] text-[var(--ink-soft)]">
+          <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[12px] text-[var(--ink-soft)]">
             <span>You are currently signed in as a resident.</span>
             <button
               type="button"
@@ -137,7 +137,7 @@ export function AuthoritySignInWall({
           {error && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
+              className="flex items-start gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
             >
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>

@@ -17,7 +17,7 @@ export default async function AuthPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
-      <header className="border-b-2 border-[var(--ink)] pb-4">
+      <header className="border-b border-[var(--hairline)] pb-4">
         <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
           MERAMOHALLA ACCOUNT
         </p>

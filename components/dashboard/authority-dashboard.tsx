@@ -225,7 +225,7 @@ export function AuthorityDashboard({
   return (
     <div className="space-y-5">
       {/* Masthead */}
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[var(--ink)] pb-4">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--hairline)] pb-4">
         <div>
           <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
             DEPARTMENT OPERATIONS DESK
@@ -246,7 +246,7 @@ export function AuthorityDashboard({
             aria-label="Filter by department"
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="min-h-[40px] rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-3 text-[13px] font-semibold text-[var(--ink)]"
+            className="min-h-[40px] rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-3 text-[13px] font-semibold text-[var(--ink)]"
           >
             {ALL_AUTHORITY_DEPARTMENTS.map((dept) => (
               <option key={dept.id} value={dept.id}>
@@ -261,7 +261,7 @@ export function AuthorityDashboard({
             onChange={(e) =>
               setStatusFilter(e.target.value as 'open' | 'all' | IssueStatus)
             }
-            className="min-h-[40px] rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-3 text-[13px] font-semibold text-[var(--ink)]"
+            className="min-h-[40px] rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-3 text-[13px] font-semibold text-[var(--ink)]"
           >
             <option value="open">Open Queue</option>
             <option value="all">All Records</option>
@@ -277,7 +277,7 @@ export function AuthorityDashboard({
       {fetchError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
+          className="flex items-center gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{fetchError}</span>
@@ -296,14 +296,14 @@ export function AuthorityDashboard({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search MM-KHI code, area, or issue…"
-          className="min-h-[42px] w-full rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] pe-3 ps-9 text-[14px] text-[var(--ink)]"
+          className="min-h-[42px] w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] pe-3 ps-9 text-[14px] text-[var(--ink)]"
         />
       </div>
 
       {/* Split Workspace: Queue Table + Selected Slip Inspector */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Queue Column */}
-        <section className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)] lg:col-span-6">
+        <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)] lg:col-span-6">
           <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
             <span>QUEUE ({queue.length})</span>
             <span>URGENCY × DAYS</span>
@@ -327,7 +327,7 @@ export function AuthorityDashboard({
                       type="button"
                       onClick={() => selectIssue(issue)}
                       className={cn(
-                        'w-full px-4 py-3 text-start transition-colors cursor-pointer',
+                        'w-full px-4 py-3 text-start transition duration-200 ease-out cursor-pointer',
                         active
                           ? 'bg-[var(--register-green-tint)]'
                           : 'hover:bg-[var(--paper-dark)]/60'
@@ -375,11 +375,11 @@ export function AuthorityDashboard({
         {/* Action & Stamp Inspector Column */}
         <section className="lg:col-span-6">
           {!selectedIssue ? (
-            <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] p-6 text-center text-[14px] text-[var(--ink-soft)]">
+            <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-6 text-center text-[14px] text-[var(--ink-soft)]">
               Select a slip from the queue to inspect and update its status.
             </div>
           ) : (
-            <div className="space-y-4 rounded-[4px] border-2 border-[var(--ink)] bg-[var(--paper-card)] p-5 shadow-[3px_3px_0_rgba(26,29,26,0.16)]">
+            <div className="space-y-4 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)]">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--hairline)] pb-4">
                 <div>
                   <p className="font-mono text-[12px] font-bold text-[var(--register-green)]">
@@ -434,7 +434,7 @@ export function AuthorityDashboard({
                     onChange={(e) =>
                       setDraftStatus(e.target.value as IssueStatus)
                     }
-                    className="mt-1.5 min-h-[44px] w-full rounded-[4px] border border-[var(--ink)] bg-[var(--paper)] px-3 text-[14px] font-bold text-[var(--ink)]"
+                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-3 text-[14px] font-bold text-[var(--ink)]"
                   >
                     {ISSUE_STATUSES.map((st) => (
                       <option key={st} value={st}>
@@ -457,7 +457,7 @@ export function AuthorityDashboard({
                         key={note}
                         type="button"
                         onClick={() => setDraftNote(note)}
-                        className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-soft)] hover:border-[var(--register-green)] hover:text-[var(--ink)] cursor-pointer"
+                        className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-soft)] hover:border-[var(--register-green)] hover:text-[var(--ink)] cursor-pointer"
                       >
                         {note}
                       </button>
@@ -469,14 +469,14 @@ export function AuthorityDashboard({
                     value={draftNote}
                     onChange={(e) => setDraftNote(e.target.value)}
                     placeholder="Record crew dispatch, inspection note, or resolution verification…"
-                    className="mt-2 w-full rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[14px] text-[var(--ink)]"
+                    className="mt-2 w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[14px] text-[var(--ink)]"
                   />
                 </div>
 
                 {saveMessage && (
                   <div
                     role="status"
-                    className="flex items-start gap-2 rounded-[4px] border border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] p-3 text-[13px] font-semibold text-[var(--fixed-green)]"
+                    className="flex items-start gap-2 rounded-xl border border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] p-3 text-[13px] font-semibold text-[var(--fixed-green)]"
                   >
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{saveMessage}</span>
@@ -486,7 +486,7 @@ export function AuthorityDashboard({
                 {saveError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
+                    className="flex items-start gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{saveError}</span>

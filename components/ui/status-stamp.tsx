@@ -23,8 +23,8 @@ const STAMP_COLORS: Record<IssueStatus, string> = {
 
 /**
  * Signature MeraMohalla rubber stamp.
- * Rotated -3deg, double-bordered, uppercase wide letter-spaced, ink-press opacity,
- * scales 1.6 -> 1 with spring settling -8deg -> -3deg on reveal or status change.
+ * Rotated -2deg, single border, uppercase wide letter-spaced, ink-press opacity,
+ * scales 1.35 -> 1 with spring settling -6deg -> -2deg on reveal or status change.
  */
 export function StatusStamp({
   status,
@@ -42,18 +42,17 @@ export function StatusStamp({
       key={`${status}-${animateIn ? 'anim' : 'static'}`}
       initial={
         shouldAnimate
-          ? { scale: 1.55, rotate: -8, opacity: 0.2 }
-          : { scale: 1, rotate: -3, opacity: 0.92 }
+          ? { scale: 1.35, rotate: -6, opacity: 0.3 }
+          : { scale: 1, rotate: -2, opacity: 0.95 }
       }
-      animate={{ scale: 1, rotate: -3, opacity: 0.92 }}
+      animate={{ scale: 1, rotate: -2, opacity: 0.95 }}
       transition={
         shouldAnimate
           ? { type: 'spring', stiffness: 320, damping: 28 }
           : { duration: 0.12 }
       }
       className={cn(
-        'rubber-stamp-rotate inline-flex select-none flex-col items-center justify-center rounded-[2px] border-2 bg-[var(--paper-surface)]/95 font-display font-extrabold uppercase leading-none transition-transform duration-150',
-        'shadow-[inset_0_0_0_1px_var(--paper-surface),inset_0_0_0_2px_currentColor]',
+        'rubber-stamp-rotate inline-flex select-none flex-col items-center justify-center rounded-lg border-[1.5px] bg-[var(--paper-surface)]/90 font-display font-bold uppercase leading-none backdrop-blur-sm transition-transform duration-200',
         STAMP_COLORS[status],
         size === 'sm'
           ? 'px-2 py-1 text-[10px] tracking-[0.14em]'

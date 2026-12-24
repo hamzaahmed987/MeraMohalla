@@ -218,7 +218,7 @@ export function ScorecardView({
   return (
     <div className="space-y-8">
       {/* Newspaper Masthead Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b-2 border-[var(--ink)] pb-4">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--hairline)] pb-4">
         <div>
           <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
             KARACHI PUBLIC ACCOUNTABILITY LEDGER
@@ -236,7 +236,7 @@ export function ScorecardView({
           <div
             role="group"
             aria-label="Date range filter"
-            className="inline-flex rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] p-0.5"
+            className="inline-flex rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-0.5"
           >
             {(
               [
@@ -251,7 +251,7 @@ export function ScorecardView({
                 aria-pressed={dateRange === opt.value}
                 onClick={() => setDateRange(opt.value)}
                 className={cn(
-                  'min-h-[36px] rounded-[3px] px-3 font-mono text-[12px] font-bold transition-colors cursor-pointer',
+                  'min-h-[36px] rounded-lg px-3 font-mono text-[12px] font-bold transition duration-200 ease-out cursor-pointer',
                   dateRange === opt.value
                     ? 'bg-[var(--register-green)] text-[var(--paper)]'
                     : 'text-[var(--ink)] hover:bg-[var(--paper-dark)]'
@@ -281,7 +281,7 @@ export function ScorecardView({
       {fetchError && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
+          className="flex items-center gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] p-3 text-[13px] font-semibold text-[var(--signal-red)]"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{fetchError}</span>
@@ -291,7 +291,7 @@ export function ScorecardView({
       {/* Single Ledger Summary Band (tabular-nums) */}
       <section
         aria-label="City summary figures"
-        className="grid grid-cols-2 divide-x divide-[var(--hairline)] rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)] sm:grid-cols-5"
+        className="grid grid-cols-2 divide-x divide-[var(--hairline)] rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)] sm:grid-cols-5"
       >
         <div className="p-4">
           <p className="font-mono text-[11px] uppercase text-[var(--ink-muted)]">
@@ -346,10 +346,10 @@ export function ScorecardView({
           </span>
         </div>
 
-        <div className="overflow-x-auto rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+        <div className="overflow-x-auto rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)]">
           <table className="w-full border-collapse text-start text-[14px]">
             <thead>
-              <tr className="border-b-2 border-[var(--ink)] bg-[var(--paper-dark)] font-mono text-[11px] uppercase tracking-wider text-[var(--ink)]">
+              <tr className="border-b border-[var(--hairline)] bg-[var(--paper-dark)] font-mono text-[11px] uppercase tracking-wider text-[var(--ink)]">
                 <th
                   scope="col"
                   aria-sort={
@@ -459,7 +459,7 @@ export function ScorecardView({
               {deptStats.map((dept) => (
                 <tr
                   key={dept.department}
-                  className="transition-colors hover:bg-[var(--paper-dark)]/50"
+                  className="transition duration-200 ease-out hover:bg-[var(--paper-dark)]/50"
                 >
                   <td className="px-4 py-3">
                     <Link
@@ -520,10 +520,10 @@ export function ScorecardView({
           Karachi Neighbourhood Table
         </h2>
 
-        <div className="overflow-x-auto rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] shadow-[2px_2px_0_rgba(26,29,26,0.12)]">
+        <div className="overflow-x-auto rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)]">
           <table className="w-full border-collapse text-start text-[14px]">
             <thead>
-              <tr className="border-b-2 border-[var(--ink)] bg-[var(--paper-dark)] font-mono text-[11px] uppercase tracking-wider text-[var(--ink)]">
+              <tr className="border-b border-[var(--hairline)] bg-[var(--paper-dark)] font-mono text-[11px] uppercase tracking-wider text-[var(--ink)]">
                 <th
                   scope="col"
                   aria-sort={
@@ -633,7 +633,7 @@ export function ScorecardView({
               {areaStats.map((area) => (
                 <tr
                   key={area.area}
-                  className="transition-colors hover:bg-[var(--paper-dark)]/50"
+                  className="transition duration-200 ease-out hover:bg-[var(--paper-dark)]/50"
                 >
                   <td className="px-4 py-3 font-bold text-[var(--ink)]">
                     <Link

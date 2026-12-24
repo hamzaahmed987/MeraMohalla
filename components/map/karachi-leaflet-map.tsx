@@ -439,19 +439,19 @@ export default function KarachiLeafletMap({
                 </div>
 
                 <div className="grid grid-cols-3 gap-1.5 text-center font-mono text-[11px]">
-                  <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] py-1">
+                  <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] py-1">
                     <p className="text-[var(--ink-muted)]">Open</p>
                     <p className="text-[14px] font-bold text-[var(--haldi-amber-dark)]">
                       {summary.openCount}
                     </p>
                   </div>
-                  <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] py-1">
+                  <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] py-1">
                     <p className="text-[var(--ink-muted)]">Fixed</p>
                     <p className="text-[14px] font-bold text-[var(--fixed-green)]">
                       {summary.fixedCount}
                     </p>
                   </div>
-                  <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] py-1">
+                  <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] py-1">
                     <p className="text-[var(--ink-muted)]">Rate</p>
                     <p className="text-[14px] font-bold text-[var(--ink)]">
                       {summary.resolutionRate}%
@@ -483,7 +483,7 @@ export default function KarachiLeafletMap({
                 <button
                   type="button"
                   onClick={() => onFocusArea(summary.area)}
-                  className="min-h-[38px] w-full rounded-[4px] bg-[var(--register-green)] px-3 text-[12px] font-bold text-[var(--paper)] hover:bg-[var(--register-green-dark)] cursor-pointer"
+                  className="min-h-[40px] w-full rounded-xl bg-[var(--register-green)] px-3 text-[12px] font-bold text-[var(--paper)] hover:bg-[var(--register-green-dark)] cursor-pointer"
                 >
                   Filter to {summary.area}
                 </button>
@@ -535,7 +535,7 @@ export default function KarachiLeafletMap({
                     </div>
 
                     {isHotspot && (
-                      <div className="rounded-[4px] border border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] px-2 py-1 text-[11px] font-semibold text-[var(--haldi-amber-dark)]">
+                      <div className="rounded-xl border border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] px-2 py-1 text-[11px] font-semibold text-[var(--haldi-amber-dark)]">
                         Police + Power dark zone (within 150 m)
                       </div>
                     )}
@@ -590,7 +590,7 @@ export default function KarachiLeafletMap({
           aria-live="polite"
           className="pointer-events-none absolute inset-x-0 top-3 z-[400] flex justify-center px-4"
         >
-          <div className="rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] px-3 py-1.5 font-mono text-[12px] font-semibold text-[var(--ink)] shadow-[2px_2px_0_rgba(26,29,26,0.2)]">
+          <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-3 py-1.5 font-mono text-[12px] font-semibold text-[var(--ink)] shadow-[var(--shadow-soft)]">
             {ctrlScrollHint}
           </div>
         </div>

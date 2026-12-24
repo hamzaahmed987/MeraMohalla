@@ -53,7 +53,7 @@ export function AppShell({
     <div className="flex min-h-dvh flex-col bg-[var(--paper)] text-[var(--ink)]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-[4px] focus:border focus:border-[var(--paper)] focus:bg-[var(--register-green)] focus:px-4 focus:py-2.5 focus:text-[13px] focus:font-bold focus:text-[var(--paper)]"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[var(--register-green)] focus:px-4 focus:py-2.5 focus:text-[13px] focus:font-bold focus:text-[var(--paper)]"
       >
         Skip to main content
       </a>
@@ -61,7 +61,7 @@ export function AppShell({
       {/* Emergency Civic Strip (Police 15 / Rescue 1122) */}
       <div
         role="note"
-        className="no-print border-b border-[var(--ink)] bg-[var(--ink)] px-4 py-1.5 text-center text-[12px] text-[var(--paper)]"
+        className="no-print bg-[var(--signal-red-tint)] px-4 py-1.5 text-center text-[12px] text-[var(--ink-soft)]"
       >
         <span className="inline-flex flex-wrap items-center justify-center gap-1.5 font-medium">
           <AlertTriangle
@@ -72,35 +72,26 @@ export function AppShell({
         </span>
       </div>
 
-      {/* Slim Register-Green Header Band — wordmark set in Display + Nastaliq (no logo box) */}
-      <header className="no-print sticky top-0 z-40 border-b-2 border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)]">
-        <div className="mx-auto flex min-h-[60px] max-w-[1440px] items-center justify-between gap-3 px-4">
-          {/* Logo + Wordmark */}
+      {/* Light sticky header — wordmark in Display + Nastaliq, green as accent only */}
+      <header className="no-print sticky top-0 z-40 border-b border-[var(--hairline)]/70 bg-[var(--paper)]/85 text-[var(--ink)] backdrop-blur-md">
+        <div className="mx-auto flex min-h-[64px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Wordmark */}
           <Link
             href="/"
-            className="flex items-center gap-2.5 py-1 text-[var(--paper)] transition-opacity hover:opacity-90"
+            className="flex items-center gap-2.5 py-1 text-[var(--register-green)] transition duration-200 ease-out hover:opacity-80"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[4px] border border-[var(--ink)] bg-white p-0.5 shadow-[1px_1px_0_rgba(26,29,26,0.3)]">
-              <Image
-                src="/logo.png"
-                alt="MeraMohalla logo"
-                width={36}
-                height={36}
-                priority
-                className="h-full w-full object-contain"
-              />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-0.5 shadow-[var(--shadow-soft)]">
+              <Image src="/logo.png" alt="MeraMohalla logo" width={36} height={36} priority className="h-full w-full object-contain" />
             </span>
-            <span className="flex items-baseline gap-2">
-              <span className="font-display text-[19px] font-extrabold uppercase tracking-[-0.02em] sm:text-[21px]">
-                MeraMohalla
-              </span>
-              <span
-                lang="ur"
-                dir="rtl"
-                className="font-urdu text-[15px] leading-[1.8] text-[var(--paper)]/90 sm:text-[17px]"
-              >
-                میرا محلہ
-              </span>
+            <span className="font-display text-[18px] font-extrabold uppercase tracking-[-0.02em] sm:text-[22px]">
+              MeraMohalla
+            </span>
+            <span
+              lang="ur"
+              dir="rtl"
+              className="font-urdu hidden text-[16px] leading-[1.8] text-[var(--ink-soft)] min-[430px]:block sm:text-[18px]"
+            >
+              میرا محلہ
             </span>
           </Link>
 
@@ -118,10 +109,10 @@ export function AppShell({
                   href={href}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'inline-flex min-h-[40px] items-center whitespace-nowrap rounded-[4px] px-3.5 text-[14px] font-semibold tracking-tight transition-colors',
+                    'inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-4 text-[14px] font-semibold tracking-tight transition duration-200 ease-out',
                     active
-                      ? 'bg-[var(--paper)] text-[var(--ink)]'
-                      : 'text-[var(--paper)]/90 hover:bg-[var(--register-green-dark)] hover:text-[var(--paper)]'
+                      ? 'bg-[var(--register-green)] text-white shadow-[var(--shadow-soft)]'
+                      : 'text-[var(--ink-soft)] hover:bg-[var(--register-green-tint)] hover:text-[var(--register-green)]'
                   )}
                 >
                   {label}
@@ -132,10 +123,10 @@ export function AppShell({
               href="/track"
               aria-current={pathname.startsWith('/track') ? 'page' : undefined}
               className={cn(
-                'inline-flex min-h-[40px] items-center whitespace-nowrap rounded-[4px] px-3.5 text-[14px] font-semibold tracking-tight transition-colors',
+                'inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-4 text-[14px] font-semibold tracking-tight transition duration-200 ease-out',
                 pathname.startsWith('/track')
-                  ? 'bg-[var(--paper)] text-[var(--ink)]'
-                  : 'text-[var(--paper)]/90 hover:bg-[var(--register-green-dark)] hover:text-[var(--paper)]'
+                  ? 'bg-[var(--register-green)] text-white shadow-[var(--shadow-soft)]'
+                  : 'text-[var(--ink-soft)] hover:bg-[var(--register-green-tint)] hover:text-[var(--register-green)]'
               )}
             >
               {dict.nav.track}
@@ -148,7 +139,7 @@ export function AppShell({
             <div
               role="group"
               aria-label="Language switcher"
-              className="inline-flex items-center rounded-[4px] border border-[var(--paper)]/30 bg-[var(--register-green-dark)] p-0.5"
+              className="inline-flex items-center rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] p-1 shadow-[var(--shadow-soft)]"
             >
               {LOCALE_OPTIONS.map((opt) => {
                 const active = locale === opt.value;
@@ -159,11 +150,11 @@ export function AppShell({
                     aria-pressed={active}
                     onClick={() => setLocale(opt.value)}
                     className={cn(
-                      'min-h-[32px] rounded-[3px] px-2 text-[12px] font-semibold transition-colors cursor-pointer',
+                      'min-h-[32px] rounded-full px-2.5 text-[12px] font-semibold transition duration-200 ease-out cursor-pointer',
                       opt.isUrdu && 'font-urdu text-[13px] leading-[1.6]',
                       active
-                        ? 'bg-[var(--paper)] text-[var(--ink)]'
-                        : 'text-[var(--paper)]/85 hover:text-[var(--paper)]'
+                        ? 'bg-[var(--register-green)] text-white'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                     )}
                   >
                     {opt.label}
@@ -173,14 +164,14 @@ export function AppShell({
             </div>
 
             {/* Quiet right-side links on desktop */}
-            <div className="hidden items-center gap-3 border-s border-[var(--paper)]/25 ps-3 text-[13px] md:flex">
+            <div className="hidden items-center gap-4 ps-1 text-[13px] md:flex">
               <Link
                 href="/dashboard"
                 className={cn(
-                  'whitespace-nowrap underline-offset-4 transition-colors hover:underline',
+                  'whitespace-nowrap underline-offset-4 transition duration-200 ease-out hover:underline',
                   pathname.startsWith('/dashboard')
-                    ? 'font-bold text-[var(--paper)] underline'
-                    : 'text-[var(--paper)]/80 hover:text-[var(--paper)]'
+                    ? 'font-bold text-[var(--register-green)] underline'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 )}
               >
                 {dict.nav.authority}
@@ -188,10 +179,10 @@ export function AppShell({
               <Link
                 href="/auth"
                 className={cn(
-                  'whitespace-nowrap underline-offset-4 transition-colors hover:underline',
+                  'whitespace-nowrap underline-offset-4 transition duration-200 ease-out hover:underline',
                   pathname.startsWith('/auth')
-                    ? 'font-bold text-[var(--paper)] underline'
-                    : 'text-[var(--paper)]/80 hover:text-[var(--paper)]'
+                    ? 'font-bold text-[var(--register-green)] underline'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
                 )}
               >
                 {authContext
@@ -210,19 +201,20 @@ export function AppShell({
 
       {/* Main Content — home runs edge-to-edge for map-first layout */}
       <main
+        key={pathname}
         id="main-content"
         tabIndex={-1}
         className={cn(
-          'w-full flex-1 pb-24 outline-none lg:pb-12',
-          isHome ? '' : 'mx-auto max-w-[1200px] px-4 py-6 sm:px-6'
+          'page-rise w-full flex-1 pb-28 outline-none lg:pb-16',
+          isHome ? '' : 'mx-auto max-w-[1200px] px-4 py-8 sm:px-6 sm:py-10'
         )}
       >
         {children}
       </main>
 
       {/* Municipal Register Footer */}
-      <footer className="no-print border-t-2 border-[var(--ink)] bg-[var(--paper-dark)] text-[var(--ink)] pb-24 lg:pb-0">
-        <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
+      <footer className="no-print border-t border-[var(--hairline)]/70 bg-[var(--paper-surface)] text-[var(--ink)] pb-28 lg:pb-0">
+        <div className="mx-auto grid max-w-[1200px] gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
           <div className="space-y-2 sm:col-span-2">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[4px] border border-[var(--ink)] bg-white p-0.5">
@@ -257,7 +249,7 @@ export function AppShell({
 
           <div>
             <h2 className="font-mono text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--ink-muted)]">
-              REGISTER LINKS
+              LINKS
             </h2>
             <ul className="mt-2.5 space-y-2 text-[14px]">
               <li>
@@ -332,16 +324,16 @@ export function AppShell({
       {/* Mobile Bottom Navigation (56px targets, centre-raised Report CTA) */}
       <nav
         aria-label="Mobile navigation"
-        className="no-print pb-safe fixed inset-x-0 bottom-0 z-40 border-t-2 border-[var(--ink)] bg-[var(--paper-card)] lg:hidden"
+        className="no-print pb-safe fixed inset-x-3 bottom-3 z-40 lg:hidden"
       >
-        <div className="grid grid-cols-5 items-end">
+        <div className="mx-auto grid max-w-md grid-cols-5 items-end rounded-full border border-[var(--hairline)]/80 bg-[var(--paper-surface)]/92 px-2 shadow-[var(--shadow-soft-hover)] backdrop-blur-md">
           <Link
             href="/"
             aria-current={pathname === '/' ? 'page' : undefined}
             className={cn(
-              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition duration-200 ease-out',
               pathname === '/'
-                ? 'bg-[var(--paper-dark)] text-[var(--register-green)]'
+                ? 'text-[var(--register-green)]'
                 : 'text-[var(--ink-soft)]'
             )}
           >
@@ -353,9 +345,9 @@ export function AppShell({
             href="/track"
             aria-current={pathname.startsWith('/track') ? 'page' : undefined}
             className={cn(
-              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition duration-200 ease-out',
               pathname.startsWith('/track')
-                ? 'bg-[var(--paper-dark)] text-[var(--register-green)]'
+                ? 'text-[var(--register-green)]'
                 : 'text-[var(--ink-soft)]'
             )}
           >
@@ -369,7 +361,7 @@ export function AppShell({
             aria-current={pathname.startsWith('/report') ? 'page' : undefined}
             className="flex min-h-[56px] flex-col items-center justify-center gap-0.5 pb-1 text-[11px] font-bold text-[var(--register-green)]"
           >
-            <span className="-mt-4 flex h-11 w-11 items-center justify-center rounded-[4px] border-2 border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)] shadow-[2px_2px_0_rgba(26,29,26,0.22)]">
+            <span className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--register-green)] text-white shadow-[var(--shadow-soft-hover)] transition duration-200 ease-out active:scale-95">
               <Plus className="h-6 w-6" aria-hidden="true" />
             </span>
             <span>{dict.nav.report}</span>
@@ -379,9 +371,9 @@ export function AppShell({
             href="/scorecard"
             aria-current={pathname.startsWith('/scorecard') ? 'page' : undefined}
             className={cn(
-              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition duration-200 ease-out',
               pathname.startsWith('/scorecard')
-                ? 'bg-[var(--paper-dark)] text-[var(--register-green)]'
+                ? 'text-[var(--register-green)]'
                 : 'text-[var(--ink-soft)]'
             )}
           >
@@ -393,9 +385,9 @@ export function AppShell({
             href="/assistant"
             aria-current={pathname.startsWith('/assistant') ? 'page' : undefined}
             className={cn(
-              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-[11px] font-semibold',
+              'flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-semibold transition duration-200 ease-out',
               pathname.startsWith('/assistant')
-                ? 'bg-[var(--paper-dark)] text-[var(--register-green)]'
+                ? 'text-[var(--register-green)]'
                 : 'text-[var(--ink-soft)]'
             )}
           >

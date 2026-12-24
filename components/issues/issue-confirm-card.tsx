@@ -138,7 +138,7 @@ export function IssueConfirmCard({
   const progressPercent = Math.round((progressCount / 3) * 100);
 
   return (
-    <div className="space-y-3 rounded-[4px] border border-[var(--ink)] bg-[var(--paper)] p-4">
+    <div className="space-y-3 rounded-xl border border-[var(--hairline)] bg-[var(--paper)] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Users
@@ -156,7 +156,7 @@ export function IssueConfirmCard({
 
       {status === 'pending' && (
         <div className="space-y-1.5">
-          <div className="h-2 w-full overflow-hidden rounded-[2px] border border-[var(--hairline)] bg-[var(--paper-card)]">
+          <div className="h-2 w-full overflow-hidden rounded-md border border-[var(--hairline)] bg-[var(--paper-card)]">
             <div
               className="h-full bg-[var(--register-green)] transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
@@ -176,7 +176,7 @@ export function IssueConfirmCard({
       )}
 
       {!open ? (
-        <div className="flex items-center gap-2 rounded-[4px] border border-[var(--hairline)] bg-[var(--paper-card)] px-3 py-2 text-[13px] text-[var(--ink-soft)]">
+        <div className="flex items-center gap-2 rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-3 py-2 text-[13px] text-[var(--ink-soft)]">
           <CheckCircle2
             className="h-4 w-4 shrink-0 text-[var(--fixed-green)]"
             aria-hidden="true"
@@ -184,7 +184,7 @@ export function IssueConfirmCard({
           <span>This slip is closed and no longer takes new confirmations.</span>
         </div>
       ) : alreadyConfirmed ? (
-        <div className="flex items-center gap-2 rounded-[4px] border border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] px-3 py-2.5 text-[13px] font-semibold text-[var(--fixed-green)]">
+        <div className="flex items-center gap-2 rounded-xl border border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] px-3 py-2.5 text-[13px] font-semibold text-[var(--fixed-green)]">
           <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>Aapki tasdeeq is browser se darj ho chuki hai.</span>
         </div>
@@ -218,7 +218,7 @@ export function IssueConfirmCard({
       {message && (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-[4px] border border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] px-3 py-2 text-[13px] font-medium text-[var(--fixed-green)]"
+          className="flex items-start gap-2 rounded-xl border border-[var(--fixed-green)] bg-[var(--fixed-green-tint)] px-3 py-2 text-[13px] font-medium text-[var(--fixed-green)]"
         >
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{message}</span>
@@ -228,7 +228,7 @@ export function IssueConfirmCard({
       {error && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] px-3 py-2 text-[13px] font-medium text-[var(--signal-red)]"
+          className="flex items-start gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] px-3 py-2 text-[13px] font-medium text-[var(--signal-red)]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>

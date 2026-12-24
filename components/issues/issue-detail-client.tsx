@@ -48,7 +48,7 @@ export function DaysOpenCounter({
   return (
     <div
       className={cn(
-        'inline-flex items-baseline gap-2 rounded-[4px] border px-3 py-1.5 font-mono tabular-nums',
+        'inline-flex items-baseline gap-2 rounded-xl border px-3 py-1.5 font-mono tabular-nums',
         toneClass
       )}
     >
@@ -119,7 +119,7 @@ export function IssueShareBar({
         <button
           type="button"
           onClick={() => setAbuseOpen((prev) => !prev)}
-          className="ms-auto inline-flex min-h-[38px] items-center gap-1.5 rounded-[4px] px-2.5 text-[12px] font-semibold text-[var(--ink-muted)] hover:text-[var(--signal-red)] cursor-pointer"
+          className="ms-auto inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-2.5 text-[12px] font-semibold text-[var(--ink-muted)] hover:text-[var(--signal-red)] cursor-pointer"
         >
           <Flag className="h-3.5 w-3.5" aria-hidden="true" />
           Report abuse / wrong info
@@ -127,7 +127,7 @@ export function IssueShareBar({
       </div>
 
       {abuseOpen && (
-        <div className="rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] p-3.5 text-[13px]">
+        <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] p-3.5 text-[13px]">
           {abuseSent ? (
             <p className="font-semibold text-[var(--register-green)]">
               Noted — thank you for helping keep the Karachi civic register
@@ -221,7 +221,7 @@ export function DrawingTimeline({
                 )}
               />
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-[3px] border border-[var(--ink)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
+                <span className="rounded-lg border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
                   {stampText.primary}
                 </span>
                 <span className="font-mono text-[12px] text-[var(--ink-muted)]">

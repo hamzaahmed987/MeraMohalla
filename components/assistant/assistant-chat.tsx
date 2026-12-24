@@ -55,7 +55,7 @@ function renderInlineTokens(line: string, keyPrefix: string): React.ReactNode[] 
       return (
         <code
           key={key}
-          className="rounded-[3px] border border-[var(--hairline)] bg-[var(--paper-dark)] px-1 py-0.5 font-mono text-[12px]"
+          className="rounded-lg border border-[var(--hairline)] bg-[var(--paper-dark)] px-1 py-0.5 font-mono text-[12px]"
         >
           {seg.slice(1, -1)}
         </code>
@@ -67,7 +67,7 @@ function renderInlineTokens(line: string, keyPrefix: string): React.ReactNode[] 
         <Link
           key={key}
           href={`/issues/${upper}`}
-          className="inline-flex items-center rounded-[3px] border border-[var(--register-green)] bg-[var(--register-green-tint)] px-1.5 py-0 font-mono text-[12px] font-bold text-[var(--register-green)] underline-offset-2 hover:bg-[var(--register-green)] hover:text-[var(--paper)]"
+          className="inline-flex items-center rounded-lg border border-[var(--register-green)] bg-[var(--register-green-tint)] px-1.5 py-0 font-mono text-[12px] font-bold text-[var(--register-green)] underline-offset-2 hover:bg-[var(--register-green)] hover:text-[var(--paper)]"
         >
           {upper}
         </Link>
@@ -160,7 +160,7 @@ export function AssistantChat() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       {/* Masthead */}
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b-2 border-[var(--ink)] pb-4">
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--hairline)] pb-4">
         <div>
           <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
             MOHALLA REGISTER INQUIRY DESK
@@ -189,7 +189,7 @@ export function AssistantChat() {
       </header>
 
       {/* Register Chat Frame */}
-      <section className="flex min-h-[480px] flex-col rounded-[4px] border border-[var(--ink)] bg-[var(--paper-card)] shadow-[3px_3px_0_rgba(26,29,26,0.14)] sm:min-h-[540px]">
+      <section className="flex min-h-[480px] flex-col overflow-hidden rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)] sm:min-h-[540px]">
         <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
@@ -211,7 +211,7 @@ export function AssistantChat() {
                     type="button"
                     dir="auto"
                     onClick={() => handleSend(prompt)}
-                    className="min-h-[48px] rounded-[4px] border border-[var(--hairline)] bg-[var(--paper)] px-3.5 py-2.5 text-start text-[13px] font-semibold text-[var(--ink)] transition-colors hover:border-[var(--register-green)] hover:bg-[var(--paper-dark)] cursor-pointer"
+                    className="min-h-[48px] rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-3.5 py-2.5 text-start text-[13px] font-semibold text-[var(--ink)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:bg-[var(--paper-dark)] cursor-pointer"
                   >
                     {prompt}
                   </button>
@@ -246,9 +246,9 @@ export function AssistantChat() {
 
                     <div
                       className={cn(
-                        'max-w-[90%] rounded-[4px] border px-4 py-3 sm:max-w-[82%]',
+                        'max-w-[90%] rounded-xl border px-4 py-3 sm:max-w-[82%]',
                         isUser
-                          ? 'border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)]'
+                          ? 'border-transparent bg-[var(--register-green)] text-[var(--paper)]'
                           : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
                       )}
                     >
@@ -278,7 +278,7 @@ export function AssistantChat() {
                                   <Link
                                     key={code}
                                     href={`/issues/${code}`}
-                                    className="inline-flex min-h-[28px] items-center rounded-[3px] border border-[var(--ink)] bg-[var(--paper-card)] px-2 font-mono text-[11px] font-bold text-[var(--register-green)] hover:bg-[var(--register-green)] hover:text-[var(--paper)]"
+                                    className="inline-flex min-h-[28px] items-center rounded-lg border border-[var(--hairline)] bg-[var(--paper-card)] px-2 font-mono text-[11px] font-bold text-[var(--register-green)] hover:bg-[var(--register-green)] hover:text-[var(--paper)]"
                                   >
                                     {code} →
                                   </Link>
@@ -325,7 +325,7 @@ export function AssistantChat() {
           {error && (
             <div
               role="alert"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--signal-red)] bg-[var(--signal-red-tint)] px-3.5 py-2.5 text-[13px] text-[var(--signal-red)]"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--signal-red)] bg-[var(--signal-red-tint)] px-3.5 py-2.5 text-[13px] text-[var(--signal-red)]"
             >
               <span className="inline-flex items-center gap-2 font-semibold">
                 <AlertCircle className="h-4 w-4 shrink-0" />
@@ -358,7 +358,7 @@ export function AssistantChat() {
               disabled={isBusy}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Urdu, Roman Urdu, ya English mein sawal likhein…"
-              className="min-h-[44px] flex-1 rounded-[4px] border border-[var(--ink)] bg-[var(--paper)] px-3.5 text-[14px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus-visible:outline-2 focus-visible:outline-[var(--ink)] disabled:opacity-50"
+              className="min-h-[50px] flex-1 rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-5 text-[14px] text-[var(--ink)] shadow-[var(--shadow-soft)] transition duration-200 ease-out placeholder:text-[var(--ink-muted)] hover:border-[var(--ink-muted)] focus-visible:border-[var(--register-green)] focus-visible:outline-2 focus-visible:outline-[var(--register-green)] disabled:opacity-50"
             />
             {isBusy ? (
               <Button
