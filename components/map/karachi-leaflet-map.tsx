@@ -196,6 +196,32 @@ function MapBehaviorController({
 }) {
   const map = useMap();
 
+  // Ensure Leaflet measures its container reliably on mount and resize
+  React.useEffect(() => {
+    const invalidate = () => {
+      try {
+        map.invalidateSize({ animate: false });
+      } catch {
+        // Ignore if unmounted
+      }
+    };
+    const t1 = window.setTimeout(invalidate, 80);
+    const t2 = window.setTimeout(invalidate, 350);
+
+    const container = map.getContainer();
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => invalidate());
+      ro.observe(container);
+    }
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      ro?.disconnect();
+    };
+  }, [map]);
+
   useMapEvents({
     zoomend: () => {
       onZoomChange(map.getZoom());
@@ -337,26 +363,24 @@ export default function KarachiLeafletMap({
     return filterNonOverlappingAreas(areaSummaries, zoom);
   }, [areaSummaries, showAreaOverlays, zoom]);
 
-  const tileUrl = nightMode
-    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png';
+  const tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   const tileAttribution =
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
   return (
-    <div className="relative h-full w-full">
+    <div
+      className={`relative h-full w-full ${nightMode ? 'night-map-container' : ''}`}
+      style={{ height: '100%', width: '100%', minHeight: '460px' }}
+    >
       <MapContainer
         center={KARACHI_CENTER}
         zoom={KARACHI_DEFAULT_ZOOM}
         scrollWheelZoom={false}
+        style={{ height: '100%', width: '100%', minHeight: '460px' }}
         className="z-0 h-full w-full"
       >
-        <TileLayer
-          key={nightMode ? 'night' : 'day'}
-          attribution={tileAttribution}
-          url={tileUrl}
-        />
+        <TileLayer attribution={tileAttribution} url={tileUrl} />
 
         <MapBehaviorController
           selectedIssue={selectedIssue}

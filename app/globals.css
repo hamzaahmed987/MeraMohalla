@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 :root {
   /* MeraMohalla — Karachi Mohalla Noticeboard & Municipal Register Tokens */
@@ -276,6 +277,17 @@ html[dir='rtl'] .section-kicker {
 }
 
 /* Leaflet map register styling */
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+  background: #E8E2D5;
+  font-family: var(--font-body);
+}
+
+.night-map-container .leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(86%) contrast(96%) saturate(80%);
+}
+
 .meramohalla-pin {
   background: transparent;
   border: none;

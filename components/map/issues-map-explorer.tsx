@@ -2,8 +2,9 @@
 
 import * as React from 'react';
 import dynamic from 'next/dynamic';
+import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -100,7 +101,6 @@ export function IssuesMapExplorer({
   fetchError,
 }: IssuesMapExplorerProps) {
   const { dict } = useI18n();
-  const router = useRouter();
   const searchParams = useSearchParams();
 
   // Offline fallback cache support
@@ -196,8 +196,9 @@ export function IssuesMapExplorer({
     }
   }, [initialIssues, fetchError]);
 
-  // Sync filters to URL query params (shareable, back-button friendly)
+  // Sync filters to URL query params without triggering Next.js page remounts
   React.useEffect(() => {
+    if (typeof window === 'undefined') return;
     const params = new URLSearchParams();
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
     if (categoryFilter !== 'all') params.set('cat', categoryFilter);
@@ -209,7 +210,10 @@ export function IssuesMapExplorer({
 
     const queryString = params.toString();
     const targetUrl = queryString ? `/?${queryString}` : '/';
-    router.replace(targetUrl, { scroll: false });
+    const currentUrl = window.location.pathname + window.location.search;
+    if (currentUrl !== targetUrl) {
+      window.history.replaceState(null, '', targetUrl);
+    }
   }, [
     searchQuery,
     categoryFilter,
@@ -218,7 +222,6 @@ export function IssuesMapExplorer({
     departmentFilter,
     sortMode,
     hotspotsOnly,
-    router,
   ]);
 
   // Subscribe to realtime updates
@@ -430,16 +433,28 @@ export function IssuesMapExplorer({
 
   return (
     <div className="space-y-0">
-      {/* Compact Headline Band + Global Search (above the fold, map immediately below) */}
+      {/* Compact Headline Band + Official Logo + Global Search (above the fold, map immediately below) */}
       <section className="border-b border-[var(--hairline)] bg-[var(--paper)] px-4 py-4 sm:px-6">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
-            <h1 className="font-display text-[24px] font-extrabold leading-[1.12] tracking-[-0.02em] text-[var(--ink)] sm:text-[32px]">
-              {dict.home.headline}
-            </h1>
-            <p className="mt-1.5 text-[14px] leading-[1.5] text-[var(--ink-soft)] sm:text-[15px]">
-              {dict.home.subheadline}
-            </p>
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex max-w-2xl items-center gap-3.5">
+            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-[4px] border border-[var(--ink)] bg-white p-1 shadow-[2px_2px_0_rgba(26,29,26,0.14)] sm:h-16 sm:w-16">
+              <Image
+                src="/logo.png"
+                alt="MeraMohalla Karachi logo"
+                width={64}
+                height={64}
+                priority
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div>
+              <h1 className="font-display text-[22px] font-extrabold leading-[1.12] tracking-[-0.02em] text-[var(--ink)] sm:text-[30px]">
+                {dict.home.headline}
+              </h1>
+              <p className="mt-1 text-[13px] leading-[1.5] text-[var(--ink-soft)] sm:text-[15px]">
+                {dict.home.subheadline}
+              </p>
+            </div>
           </div>
 
           <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto lg:min-w-[440px]">
@@ -738,7 +753,7 @@ export function IssuesMapExplorer({
               mobileView !== 'map' && 'hidden lg:block'
             )}
           >
-            <div className="relative h-[460px] w-full sm:h-[540px] lg:h-[660px]">
+            <div className="relative isolate h-[460px] w-full sm:h-[540px] lg:h-[660px]">
               <KarachiLeafletMap
                 issues={filteredIssues}
                 areaSummaries={areaSummaries}

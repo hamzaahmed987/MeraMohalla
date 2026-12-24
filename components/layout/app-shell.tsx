@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -74,20 +75,32 @@ export function AppShell({
       {/* Slim Register-Green Header Band — wordmark set in Display + Nastaliq (no logo box) */}
       <header className="no-print sticky top-0 z-40 border-b-2 border-[var(--ink)] bg-[var(--register-green)] text-[var(--paper)]">
         <div className="mx-auto flex min-h-[60px] max-w-[1440px] items-center justify-between gap-3 px-4">
-          {/* Wordmark */}
+          {/* Logo + Wordmark */}
           <Link
             href="/"
-            className="flex items-baseline gap-2.5 py-1 text-[var(--paper)] transition-opacity hover:opacity-90"
+            className="flex items-center gap-2.5 py-1 text-[var(--paper)] transition-opacity hover:opacity-90"
           >
-            <span className="font-display text-[20px] font-extrabold uppercase tracking-[-0.02em] sm:text-[22px]">
-              MeraMohalla
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[4px] border border-[var(--ink)] bg-white p-0.5 shadow-[1px_1px_0_rgba(26,29,26,0.3)]">
+              <Image
+                src="/logo.png"
+                alt="MeraMohalla logo"
+                width={36}
+                height={36}
+                priority
+                className="h-full w-full object-contain"
+              />
             </span>
-            <span
-              lang="ur"
-              dir="rtl"
-              className="font-urdu text-[16px] leading-[1.8] text-[var(--paper)]/90 sm:text-[18px]"
-            >
-              میرا محلہ
+            <span className="flex items-baseline gap-2">
+              <span className="font-display text-[19px] font-extrabold uppercase tracking-[-0.02em] sm:text-[21px]">
+                MeraMohalla
+              </span>
+              <span
+                lang="ur"
+                dir="rtl"
+                className="font-urdu text-[15px] leading-[1.8] text-[var(--paper)]/90 sm:text-[17px]"
+              >
+                میرا محلہ
+              </span>
             </span>
           </Link>
 
@@ -211,16 +224,27 @@ export function AppShell({
       <footer className="no-print border-t-2 border-[var(--ink)] bg-[var(--paper-dark)] text-[var(--ink)] pb-24 lg:pb-0">
         <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4 sm:px-6">
           <div className="space-y-2 sm:col-span-2">
-            <div className="flex items-baseline gap-2">
-              <span className="font-display text-[17px] font-extrabold uppercase tracking-[-0.01em] text-[var(--register-green)]">
-                MeraMohalla
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[4px] border border-[var(--ink)] bg-white p-0.5">
+                <Image
+                  src="/logo.png"
+                  alt="MeraMohalla logo"
+                  width={32}
+                  height={32}
+                  className="h-full w-full object-contain"
+                />
               </span>
-              <span
-                lang="ur"
-                dir="rtl"
-                className="font-urdu text-[15px] leading-[1.8] text-[var(--ink)]"
-              >
-                میرا محلہ
+              <span className="flex items-baseline gap-2">
+                <span className="font-display text-[17px] font-extrabold uppercase tracking-[-0.01em] text-[var(--register-green)]">
+                  MeraMohalla
+                </span>
+                <span
+                  lang="ur"
+                  dir="rtl"
+                  className="font-urdu text-[15px] leading-[1.8] text-[var(--ink)]"
+                >
+                  میرا محلہ
+                </span>
               </span>
             </div>
             <p className="max-w-md text-[14px] text-[var(--ink-soft)]">
