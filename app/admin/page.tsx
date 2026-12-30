@@ -63,9 +63,9 @@ export default async function AdminOverviewPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="rounded-[18px] border border-hairline bg-surface p-4 shadow-panel transition-colors hover:border-brand-line hover:bg-brand-soft">
-            <p className="font-display text-[30px] font-bold leading-none text-heading">{s.value}</p>
-            <p className="mt-1.5 text-[13px] font-semibold text-body">{s.label}</p>
+          <Link key={s.label} href={s.href} className="rounded-[18px] border border-hairline bg-surface p-4 shadow-panel transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-line hover:shadow-float">
+            <p className="text-[13px] font-bold uppercase tracking-[.08em] text-body">{s.label}</p>
+            <p className="mt-2 font-display text-[32px] font-extrabold leading-none text-ink">{s.value}</p>
           </Link>
         ))}
       </div>

@@ -367,6 +367,7 @@ export function AdminPanel({
   const statCards = [
     {
       label: 'Open',
+      dot: 'bg-teal-dark',
       value: stats.open,
       active: statusFilter === 'open' && !urgencyOnly,
       onClick: () => {
@@ -376,6 +377,7 @@ export function AdminPanel({
     },
     {
       label: 'Urgent',
+      dot: 'bg-alert',
       value: stats.urgent,
       active: urgencyOnly,
       onClick: () => {
@@ -385,6 +387,7 @@ export function AdminPanel({
     },
     {
       label: 'Pending',
+      dot: 'bg-saffron',
       value: stats.pending,
       active: statusFilter === 'pending',
       onClick: () => {
@@ -394,6 +397,7 @@ export function AdminPanel({
     },
     {
       label: 'In Progress',
+      dot: 'bg-info',
       value: stats.inProgress,
       active: statusFilter === 'in_progress',
       onClick: () => {
@@ -403,6 +407,7 @@ export function AdminPanel({
     },
     {
       label: 'Fixed',
+      dot: 'bg-ok',
       value: stats.fixed,
       active: statusFilter === 'fixed',
       onClick: () => {
@@ -461,8 +466,8 @@ export function AdminPanel({
         </div>
       )}
 
-      {/* Stats — one clean strip, tap to filter */}
-      <div className="grid grid-cols-5 divide-x divide-hairline overflow-hidden rounded-2xl border border-hairline bg-surface">
+      {/* Stats — clean cards, tap to filter */}
+      <div className="grid grid-cols-2 gap-3 min-[560px]:grid-cols-3 xl:grid-cols-5">
         {statCards.map((card) => (
           <button
             key={card.label}
@@ -471,16 +476,31 @@ export function AdminPanel({
             aria-pressed={card.active}
             title={`Filter queue: ${card.label}`}
             className={cn(
-              'px-2 py-3 text-center transition duration-200 ease-out cursor-pointer sm:px-3',
-              card.active ? 'bg-brand-soft' : 'hover:bg-brand-soft'
+              'group rounded-[18px] border bg-surface p-4 text-left shadow-panel transition-all duration-200 cursor-pointer hover:-translate-y-0.5 hover:border-brand-line hover:shadow-float',
+              card.active
+                ? 'border-teal-dark ring-2 ring-teal-dark/25'
+                : 'border-hairline'
             )}
           >
-            <p className={cn('font-display text-[20px] font-extrabold tabular-nums sm:text-[24px]', card.active ? 'text-teal-dark' : 'text-ink')}>
+            <span className="flex items-center gap-2">
+              <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', card.dot)} aria-hidden="true" />
+              <span
+                className={cn(
+                  'text-[13px] font-bold uppercase tracking-[.08em]',
+                  card.active ? 'text-teal-dark' : 'text-body group-hover:text-ink'
+                )}
+              >
+                {card.label}
+              </span>
+            </span>
+            <span
+              className={cn(
+                'mt-2 block font-display text-[32px] font-extrabold leading-none tabular-nums tracking-[-.02em]',
+                card.active ? 'text-teal-dark' : 'text-ink'
+              )}
+            >
               {card.value}
-            </p>
-            <p className="text-[10px] font-semibold text-muted sm:text-[11px]">
-              {card.label}
-            </p>
+            </span>
           </button>
         ))}
       </div>
