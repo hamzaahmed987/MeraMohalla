@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import type { AuthContext } from '@/lib/supabase/auth';
-import { ALL_AUTHORITY_DEPARTMENTS, DEPARTMENT_LABELS } from '@/lib/constants/issues';
+import { DEPARTMENT_LABELS } from '@/lib/constants/issues';
+import { isStaffRole, ROLE_LABELS } from '@/lib/constants/roles';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,10 +29,6 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
   const router = useRouter();
   const [user, setUser] = React.useState<AuthContext | null>(initialUser);
   const [mode, setMode] = React.useState<'signin' | 'signup'>('signin');
-  const [accountType, setAccountType] = React.useState<'citizen' | 'authority'>(
-    'citizen'
-  );
-  const [department, setDepartment] = React.useState<string>('roads');
 
   // Strictly empty initial fields — never prefill credentials
   const [email, setEmail] = React.useState('');
@@ -75,8 +72,8 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
         }
         const loaded = await refreshSession();
         router.refresh();
-        if (loaded?.role === 'authority') {
-          router.push('/dashboard');
+        if (loaded && isStaffRole(loaded.role)) {
+          router.push('/admin');
         } else {
           setMessage('Signed in successfully.');
         }
@@ -91,8 +88,6 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
           body: JSON.stringify({
             email: trimmedEmail,
             password,
-            role: accountType,
-            department: accountType === 'authority' ? department : null,
           }),
         });
         const payload = (await res.json()) as { error?: string };
@@ -113,8 +108,8 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
 
         const loaded = await refreshSession();
         router.refresh();
-        if (loaded?.role === 'authority') {
-          router.push('/dashboard');
+        if (loaded && isStaffRole(loaded.role)) {
+          router.push('/admin');
         } else {
           setMessage('Account created and signed in.');
         }
@@ -160,7 +155,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
         <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              {user.role === 'authority' ? (
+              {isStaffRole(user.role) ? (
                 <ShieldCheck
                   className="h-5 w-5 text-[var(--register-green)]"
                   aria-hidden="true"
@@ -173,8 +168,8 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
               )}
               <div>
                 <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--register-green)]">
-                  {user.role === 'authority'
-                    ? 'DEPARTMENT OFFICER SESSION'
+                  {isStaffRole(user.role)
+                    ? `${ROLE_LABELS[user.role].toUpperCase()} SESSION`
                     : user.isAnonymous
                       ? 'GUEST CITIZEN SESSION'
                       : 'CITIZEN ACCOUNT'}
@@ -182,6 +177,13 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
                 <p className="font-display text-[17px] font-bold text-[var(--ink)]">
                   {user.email ?? `Resident #${shortUserId(user.userId)}`}
                 </p>
+                {user.role === 'councilor' && (
+                  <p className="text-[13px] text-[var(--ink-soft)]">
+                    {user.area
+                      ? `Assigned area: ${user.area}`
+                      : 'No area assigned yet — ask an admin to assign your area.'}
+                  </p>
+                )}
                 {user.role === 'authority' && user.department && (
                   <p className="text-[13px] text-[var(--ink-soft)]">
                     {DEPARTMENT_LABELS[user.department] ?? user.department}
@@ -191,9 +193,9 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {user.role === 'authority' ? (
+              {isStaffRole(user.role) ? (
                 <Button asChild size="sm">
-                  <Link href="/dashboard">Open Department Desk →</Link>
+                  <Link href="/admin">Open Admin Panel →</Link>
                 </Button>
               ) : (
                 <Button asChild size="sm">
@@ -264,55 +266,12 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
 
         <form onSubmit={handleEmailSubmit} noValidate className="mt-4 space-y-4">
           {mode === 'signup' && (
-            <div className="space-y-3">
-              <Label>Account Type</Label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={accountType === 'citizen'}
-                  onClick={() => setAccountType('citizen')}
-                  className={cn(
-                    'min-h-[44px] rounded-xl border px-3 text-[13px] font-bold cursor-pointer',
-                    accountType === 'citizen'
-                      ? 'border-transparent bg-[var(--register-green)] text-[var(--paper)]'
-                      : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
-                  )}
-                >
-                  Karachi Resident
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={accountType === 'authority'}
-                  onClick={() => setAccountType('authority')}
-                  className={cn(
-                    'min-h-[44px] rounded-xl border px-3 text-[13px] font-bold cursor-pointer',
-                    accountType === 'authority'
-                      ? 'border-transparent bg-[var(--register-green)] text-[var(--paper)]'
-                      : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink)]'
-                  )}
-                >
-                  Department Officer
-                </button>
-              </div>
-
-              {accountType === 'authority' && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="signup-department">Department</Label>
-                  <select
-                    id="signup-department"
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-3 text-[14px] font-semibold text-[var(--ink)]"
-                  >
-                    {ALL_AUTHORITY_DEPARTMENTS.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
+            <p className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] p-3 text-[13px] text-[var(--ink-soft)]">
+              New accounts are Karachi Resident accounts. Admin, Area
+              Councilor, and Department Officer access is assigned by an
+              admin — if you were given staff access, use Sign In with that
+              email.
+            </p>
           )}
 
           <div className="space-y-1.5">

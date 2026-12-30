@@ -18,7 +18,7 @@ const SUGGESTED_PROMPTS = [
   'Gulshan mein khule manhole kitne hain?',
   'Saddar mein abhi kaun se maslay open hain?',
   'Which Karachi departments have the most unresolved reports?',
-  'گلشن اقبال میں کون سے مسائل زیرِ التواء ہیں؟',
+  'Gulshan-e-Iqbal mein sab se urgent open maslay kaun se hain?',
 ] as const;
 
 const FOLLOW_UP_CHIPS = [
@@ -169,7 +169,7 @@ export function AssistantChat() {
             Ask MeraMohalla
           </h1>
           <p className="mt-1 text-[14px] text-[var(--ink-soft)]">
-            Urdu, Roman Urdu, ya English mein poochein — har jawab Karachi
+            Roman Urdu ya English mein poochein — har jawab Karachi
             register ke record aur tracking codes ke saath aata hai.
           </p>
         </div>
@@ -189,7 +189,7 @@ export function AssistantChat() {
       </header>
 
       {/* Register Chat Frame */}
-      <section className="flex min-h-[480px] flex-col overflow-hidden rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)] sm:min-h-[540px]">
+      <section className="flex min-h-[min(480px,72dvh)] flex-col overflow-hidden rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)] sm:min-h-[540px]">
         <div className="flex flex-1 flex-col gap-4 p-4 sm:p-5">
           {messages.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center py-6 text-center">
@@ -200,7 +200,7 @@ export function AssistantChat() {
                 Apne ilaqay ke maslay aur hal ka haal jaanein
               </h2>
               <p className="mt-1 max-w-md text-[14px] text-[var(--ink-soft)]">
-                Urdu script mein poochein to jawab Urdu mein aayega. Har report
+                Roman Urdu ya English mein poochein, jawab usi zubaan mein aayega. Har report
                 ka clickable tracking code saath milega.
               </p>
 
@@ -357,8 +357,8 @@ export function AssistantChat() {
               value={input}
               disabled={isBusy}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Urdu, Roman Urdu, ya English mein sawal likhein…"
-              className="min-h-[50px] flex-1 rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-5 text-[14px] text-[var(--ink)] shadow-[var(--shadow-soft)] transition duration-200 ease-out placeholder:text-[var(--ink-muted)] hover:border-[var(--ink-muted)] focus-visible:border-[var(--register-green)] focus-visible:outline-2 focus-visible:outline-[var(--register-green)] disabled:opacity-50"
+              placeholder="Roman Urdu ya English mein sawal likhein…"
+              className="min-h-[50px] min-w-0 flex-1 rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-5 text-[14px] text-[var(--ink)] shadow-[var(--shadow-soft)] transition duration-200 ease-out placeholder:text-[var(--ink-muted)] hover:border-[var(--ink-muted)] focus-visible:border-[var(--register-green)] focus-visible:outline-2 focus-visible:outline-[var(--register-green)] disabled:opacity-50"
             />
             {isBusy ? (
               <Button

@@ -7,8 +7,6 @@ import '@fontsource/ibm-plex-sans/600.css';
 import '@fontsource/ibm-plex-sans/700.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/600.css';
-import '@fontsource/noto-nastaliq-urdu/400.css';
-import '@fontsource/noto-nastaliq-urdu/700.css';
 
 import { getServerAuthContext } from '@/lib/supabase/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -20,7 +18,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'MeraMohalla میرا محلہ — Karachi Public Civic Register',
+    default: 'MeraMohalla — Karachi Public Civic Register',
     template: '%s | MeraMohalla',
   },
   description:
@@ -28,7 +26,7 @@ export const metadata: Metadata = {
   applicationName: 'MeraMohalla',
   manifest: '/manifest.webmanifest',
   openGraph: {
-    title: 'MeraMohalla میرا محلہ — Karachi Public Civic Register',
+    title: 'MeraMohalla — Karachi Public Civic Register',
     description:
       'Report street issues across Karachi without creating an account, let neighbours confirm them, and track department action on the public record.',
     type: 'website',
@@ -52,6 +50,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   themeColor: '#14532D',
 };
 

@@ -11,16 +11,17 @@ const signupSchema = z.object({
     .string()
     .min(6, 'Password must be at least 6 characters long.')
     .max(72, 'Password must be 72 characters or fewer.'),
-  role: z.enum(['citizen', 'authority']),
-  department: z
-    .enum(['all', 'police', 'roads', 'power', 'water_sewerage', 'sanitation'])
-    .nullable()
-    .optional(),
+  // Accepted for backward compatibility but IGNORED: public sign-up is
+  // always a citizen. Admin/councilor/officer roles are assigned by an
+  // admin in the Admin Panel (first admin via SQL, see README).
+  role: z.string().optional(),
+  department: z.string().nullable().optional(),
 });
 
 /**
- * Easy hackathon sign-up route: creates a confirmed Supabase Auth user
- * and sets their chosen role + simulated department in public.profiles.
+ * Public sign-up route: creates a confirmed Supabase Auth user as a
+ * citizen. Staff roles (admin/councilor/authority) can never be
+ * self-selected here; an admin assigns them in /admin.
  */
 export async function POST(request: NextRequest) {
   if (!isSupabaseConfigured() || !process.env.SUPABASE_SECRET_KEY) {
@@ -51,9 +52,9 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { email, password, role } = parsed.data;
-  const department =
-    role === 'authority' ? parsed.data.department ?? 'all' : null;
+  const { email, password } = parsed.data;
+  const role = 'citizen' as const;
+  const department = null;
 
   const admin = createAdminClient();
 

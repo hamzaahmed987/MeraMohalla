@@ -22,7 +22,7 @@ interface SignedPhotoItem {
 interface IssuePhotosCardProps {
   issueId: string;
   authorizedPhotoCount: number;
-  viewerRole: 'authority' | 'citizen' | 'visitor';
+  viewerRole: 'admin' | 'councilor' | 'authority' | 'citizen' | 'visitor';
 }
 
 export function IssuePhotosCard({
@@ -93,8 +93,10 @@ export function IssuePhotosCard({
         </div>
         <Badge variant="outline">
           <Lock className="h-3 w-3" aria-hidden="true" />
-          {viewerRole === 'authority'
-            ? 'Department Access · 2m Link'
+          {viewerRole === 'admin' ||
+          viewerRole === 'councilor' ||
+          viewerRole === 'authority'
+            ? 'Staff Access · 2m Link'
             : 'Your Upload · 2m Link'}
         </Badge>
       </div>

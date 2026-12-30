@@ -44,8 +44,18 @@ export async function GET(
     .order('created_at', { ascending: false })
     .limit(10);
 
-  // Citizens can ONLY access their own uploaded photo(s); authorities can inspect all photos on the issue
-  if (auth.role !== 'authority') {
+  // Citizens see only their own photo(s). Admins/officers inspect all;
+  // councilors inspect all photos only for issues in their assigned area.
+  let canInspectAll = auth.role === 'admin' || auth.role === 'authority';
+  if (auth.role === 'councilor' && auth.area) {
+    const { data: issueRow } = await admin
+      .from('issues')
+      .select('area')
+      .eq('id', id)
+      .maybeSingle();
+    canInspectAll = issueRow?.area === auth.area;
+  }
+  if (!canInspectAll) {
     query = query.eq('user_id', auth.userId);
   }
 

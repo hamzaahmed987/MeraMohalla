@@ -434,14 +434,14 @@ export function IssuesMapExplorer({
   return (
     <div className="space-y-0">
       {/* Compact Headline Band + Global Search (above the fold, map immediately below) */}
-      <section className="px-4 pb-2 pt-8 sm:px-6 sm:pt-12">
+      <section className="px-3.5 pb-2 pt-6 min-[400px]:px-4 sm:px-6 sm:pt-12">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex max-w-2xl items-center gap-4">
             <div className="hidden h-16 w-16 shrink-0 overflow-hidden rounded-3xl bg-white p-1 shadow-[var(--shadow-soft)] sm:block">
               <Image src="/logo.png" alt="MeraMohalla Karachi logo" width={64} height={64} priority className="h-full w-full object-contain" />
             </div>
             <div>
-            <h1 className="font-display text-[30px] font-extrabold leading-[1.08] tracking-[-0.02em] text-[var(--ink)] sm:text-[40px]">
+            <h1 className="font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.02em] text-[var(--ink)] min-[400px]:text-[30px] sm:text-[40px]">
               {dict.home.headline}
             </h1>
             <p className="mt-3 max-w-xl text-[15px] leading-[1.6] text-[var(--ink-muted)] sm:text-[16px]">
@@ -492,11 +492,11 @@ export function IssuesMapExplorer({
       {/* Sticky Filter Toolbar */}
       <section
         aria-label="Filter civic register"
-        className="sticky top-[64px] z-30 bg-[var(--paper)]/85 px-4 py-3 backdrop-blur-md sm:px-6"
+        className="sticky top-[64px] z-30 bg-[var(--paper)]/85 px-3.5 py-3 backdrop-blur-md min-[400px]:px-4 sm:px-6"
       >
         <div className="mx-auto max-w-[1440px] space-y-2.5">
           {/* Category Chips (999px pill shape ONLY here + map pins) */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="no-scrollbar -mx-3.5 flex items-center gap-1.5 overflow-x-auto px-3.5 pb-0.5 min-[400px]:-mx-4 min-[400px]:px-4 sm:-mx-6 sm:px-6">
             <button
               type="button"
               aria-pressed={categoryFilter === 'all'}
@@ -550,7 +550,7 @@ export function IssuesMapExplorer({
           </div>
 
           {/* Secondary Controls Row */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
             <select
               aria-label="Filter by status"
               value={statusFilter}
@@ -558,7 +558,7 @@ export function IssuesMapExplorer({
                 setStatusFilter(e.target.value as StatusFilter);
                 trackCivicEvent('filter_used', { status: e.target.value });
               }}
-              className="min-h-[40px] cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
+              className="min-h-[44px] w-full min-w-0 cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)] sm:w-auto"
             >
               <option value="all">{dict.home.allStatuses}</option>
               <option value="open">{dict.home.openOnly}</option>
@@ -577,7 +577,7 @@ export function IssuesMapExplorer({
                 setAreaFilter(e.target.value);
                 trackCivicEvent('filter_used', { area: e.target.value });
               }}
-              className="min-h-[40px] cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
+              className="min-h-[44px] w-full min-w-0 cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)] sm:w-auto"
             >
               <option value="all">{dict.home.allAreas}</option>
               {areas.map((area) => (
@@ -594,7 +594,7 @@ export function IssuesMapExplorer({
                 setDepartmentFilter(e.target.value);
                 trackCivicEvent('filter_used', { department: e.target.value });
               }}
-              className="min-h-[40px] cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
+              className="min-h-[44px] w-full min-w-0 cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)] sm:w-auto"
             >
               <option value="all">{dict.home.allDepartments}</option>
               {DEPARTMENTS.map((dept) => (
@@ -608,7 +608,7 @@ export function IssuesMapExplorer({
               aria-label="Sort reports"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as SortMode)}
-              className="min-h-[40px] cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)]"
+              className="min-h-[44px] w-full min-w-0 cursor-pointer rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] px-3.5 text-[12px] font-semibold text-[var(--ink-soft)] shadow-[var(--shadow-soft)] transition duration-200 ease-out hover:border-[var(--register-green)] hover:text-[var(--register-green)] sm:w-auto"
             >
               <option value="newest">{dict.home.sortNewest}</option>
               <option value="urgent">{dict.home.sortUrgent}</option>
@@ -696,7 +696,7 @@ export function IssuesMapExplorer({
       )}
 
       {/* Mobile Map / Register List Toggle */}
-      <div className="px-4 pb-1 pt-2 lg:hidden">
+      <div className="px-3.5 pb-1 pt-2 min-[400px]:px-4 lg:hidden">
         <div
           role="tablist"
           aria-label="Map or list view"
@@ -736,7 +736,7 @@ export function IssuesMapExplorer({
       {/* Edge-to-Edge Live Map + Independent-Scroll Complaint Slips Split */}
       <section
         aria-label="Karachi live civic map and reports"
-        className="px-3 pb-4 pt-2 sm:px-6"
+        className="px-2.5 pb-4 pt-2 min-[400px]:px-3 sm:px-6"
       >
         <div className="mx-auto grid max-w-[1440px] grid-cols-1 overflow-hidden rounded-[24px] border border-[var(--hairline)] bg-[var(--paper-surface)] shadow-[var(--shadow-soft)] lg:grid-cols-12">
           {/* Map Column */}
@@ -746,7 +746,7 @@ export function IssuesMapExplorer({
               mobileView !== 'map' && 'hidden lg:block'
             )}
           >
-            <div className="relative isolate h-[460px] w-full sm:h-[540px] lg:h-[660px]">
+            <div className="relative isolate h-[min(460px,62dvh)] min-h-[340px] w-full sm:h-[540px] lg:h-[660px]">
               <KarachiLeafletMap
                 issues={filteredIssues}
                 areaSummaries={areaSummaries}

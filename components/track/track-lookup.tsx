@@ -49,15 +49,27 @@ interface TrackLookupProps {
 
 const MY_REPORTS_KEY = 'meramohalla-my-reports-v1';
 
+const EMPTY_SLIPS: StoredSlipRecord[] = [];
+let cachedSlipsRaw: string | null = null;
+let cachedSlipsParsed: StoredSlipRecord[] = EMPTY_SLIPS;
+
+/**
+ * useSyncExternalStore requires a CACHED snapshot: returning a fresh array
+ * on every call makes React re-render forever (error #185, maximum update
+ * depth). Cache by the raw localStorage string, same as the map explorer.
+ */
 function readStoredSlips(): StoredSlipRecord[] {
-  if (typeof window === 'undefined') return [];
+  if (typeof window === 'undefined') return EMPTY_SLIPS;
   try {
     const raw = window.localStorage.getItem(MY_REPORTS_KEY);
-    if (!raw) return [];
+    if (!raw) return EMPTY_SLIPS;
+    if (raw === cachedSlipsRaw) return cachedSlipsParsed;
     const parsed = JSON.parse(raw) as StoredSlipRecord[];
-    return Array.isArray(parsed) ? parsed : [];
+    cachedSlipsRaw = raw;
+    cachedSlipsParsed = Array.isArray(parsed) ? parsed : EMPTY_SLIPS;
+    return cachedSlipsParsed;
   } catch {
-    return [];
+    return EMPTY_SLIPS;
   }
 }
 
@@ -76,7 +88,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
   const deviceSlips = React.useSyncExternalStore(
     () => () => {},
     readStoredSlips,
-    () => []
+    () => EMPTY_SLIPS
   );
 
   // Merge server session issues with device localStorage slips
@@ -253,7 +265,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
                   {dict.categories[result.issue.category]}
                 </span>
               </div>
-              <h2 className="font-display text-[21px] font-extrabold text-[var(--ink)]">
+              <h2 className="break-words font-display text-[21px] font-extrabold leading-tight text-[var(--ink)]">
                 {result.issue.title}
               </h2>
               <p className="text-[14px] text-[var(--ink-soft)]">
@@ -356,7 +368,7 @@ export function TrackLookup({ initialSessionIssues }: TrackLookupProps) {
             </div>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <div className="mt-4 flex flex-col gap-2.5 min-[480px]:flex-row min-[480px]:flex-wrap min-[480px]:items-center">
             <Button asChild>
               <Link href={`/issues/${result.trackingCode}`}>
                 Open Full Record →

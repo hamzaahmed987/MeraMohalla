@@ -11,6 +11,7 @@ import {
   MessageSquareText,
   Plus,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import type { AuthContext } from '@/lib/supabase/auth';
 import { useI18n } from '@/lib/i18n/context';
@@ -27,10 +28,9 @@ interface AppShellProps {
   tickerItems: TickerIssueItem[];
 }
 
-const LOCALE_OPTIONS: Array<{ value: Locale; label: string; isUrdu?: boolean }> = [
-  { value: 'roman', label: 'Roman' },
-  { value: 'en', label: 'EN' },
-  { value: 'ur', label: 'اردو', isUrdu: true },
+const LOCALE_OPTIONS: Array<{ value: Locale; label: string; title: string }> = [
+  { value: 'roman', label: 'Roman', title: 'Roman Urdu' },
+  { value: 'en', label: 'EN', title: 'English' },
 ];
 
 export function AppShell({
@@ -72,9 +72,9 @@ export function AppShell({
         </span>
       </div>
 
-      {/* Light sticky header — wordmark in Display + Nastaliq, green as accent only */}
+      {/* Light sticky header — wordmark in Display, green as accent only */}
       <header className="no-print sticky top-0 z-40 border-b border-[var(--hairline)]/70 bg-[var(--paper)]/85 text-[var(--ink)] backdrop-blur-md">
-        <div className="mx-auto flex min-h-[64px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="mx-auto flex min-h-[64px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
           {/* Wordmark */}
           <Link
             href="/"
@@ -83,15 +83,8 @@ export function AppShell({
             <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white p-0.5 shadow-[var(--shadow-soft)]">
               <Image src="/logo.png" alt="MeraMohalla logo" width={36} height={36} priority className="h-full w-full object-contain" />
             </span>
-            <span className="font-display text-[18px] font-extrabold uppercase tracking-[-0.02em] sm:text-[22px]">
+            <span className="font-display text-[16px] font-extrabold uppercase tracking-[-0.02em] min-[380px]:text-[18px] sm:text-[22px]">
               MeraMohalla
-            </span>
-            <span
-              lang="ur"
-              dir="rtl"
-              className="font-urdu hidden text-[16px] leading-[1.8] text-[var(--ink-soft)] min-[430px]:block sm:text-[18px]"
-            >
-              میرا محلہ
             </span>
           </Link>
 
@@ -131,11 +124,24 @@ export function AppShell({
             >
               {dict.nav.track}
             </Link>
+            <Link
+              href="/admin"
+              aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[14px] font-semibold tracking-tight transition duration-200 ease-out',
+                pathname.startsWith('/admin')
+                  ? 'bg-[var(--register-green)] text-white shadow-[var(--shadow-soft)]'
+                  : 'text-[var(--ink-soft)] hover:bg-[var(--register-green-tint)] hover:text-[var(--register-green)]'
+              )}
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              {dict.nav.admin}
+            </Link>
           </nav>
 
           {/* Right Cluster: Language Switcher + Quiet Utility Links */}
-          <div className="flex items-center gap-3">
-            {/* EN | اردو | Roman Language Switcher */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {/* Roman Urdu | English language switcher */}
             <div
               role="group"
               aria-label="Language switcher"
@@ -147,11 +153,12 @@ export function AppShell({
                   <button
                     key={opt.value}
                     type="button"
+                    title={opt.title}
+                    aria-label={opt.title}
                     aria-pressed={active}
                     onClick={() => setLocale(opt.value)}
                     className={cn(
-                      'min-h-[32px] rounded-full px-2.5 text-[12px] font-semibold transition duration-200 ease-out cursor-pointer',
-                      opt.isUrdu && 'font-urdu text-[13px] leading-[1.6]',
+                      'min-h-[36px] rounded-full px-2.5 text-[12px] font-semibold transition duration-200 ease-out cursor-pointer sm:px-3',
                       active
                         ? 'bg-[var(--register-green)] text-white'
                         : 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
@@ -162,6 +169,22 @@ export function AppShell({
                 );
               })}
             </div>
+
+            {/* Admin Panel entry — visible on phones/tablets too, not buried */}
+            <Link
+              href="/admin"
+              aria-label={dict.nav.admin}
+              aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
+              className={cn(
+                'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 text-[12px] font-bold transition duration-200 ease-out lg:hidden',
+                pathname.startsWith('/admin')
+                  ? 'border-[var(--register-green)] bg-[var(--register-green)] text-white'
+                  : 'border-[var(--hairline)] bg-[var(--paper-surface)] text-[var(--register-green)] shadow-[var(--shadow-soft)]'
+              )}
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden min-[430px]:inline">Admin</span>
+            </Link>
 
             {/* Quiet right-side links on desktop */}
             <div className="hidden items-center gap-4 ps-1 text-[13px] md:flex">
@@ -186,7 +209,7 @@ export function AppShell({
                 )}
               >
                 {authContext
-                  ? authContext.role === 'authority'
+                  ? authContext.role !== 'citizen'
                     ? authContext.email?.split('@')[0] ?? dict.nav.account
                     : `#${shortUserId(authContext.userId)}`
                   : dict.nav.signIn}
@@ -205,8 +228,8 @@ export function AppShell({
         id="main-content"
         tabIndex={-1}
         className={cn(
-          'page-rise w-full flex-1 pb-28 outline-none lg:pb-16',
-          isHome ? '' : 'mx-auto max-w-[1200px] px-4 py-8 sm:px-6 sm:py-10'
+          'page-rise w-full min-w-0 flex-1 pb-28 outline-none lg:pb-16',
+          isHome ? '' : 'mx-auto max-w-[1200px] px-3.5 py-6 min-[400px]:px-4 sm:px-6 sm:py-10'
         )}
       >
         {children}
@@ -226,17 +249,8 @@ export function AppShell({
                   className="h-full w-full object-contain"
                 />
               </span>
-              <span className="flex items-baseline gap-2">
-                <span className="font-display text-[17px] font-extrabold uppercase tracking-[-0.01em] text-[var(--register-green)]">
-                  MeraMohalla
-                </span>
-                <span
-                  lang="ur"
-                  dir="rtl"
-                  className="font-urdu text-[15px] leading-[1.8] text-[var(--ink)]"
-                >
-                  میرا محلہ
-                </span>
+              <span className="font-display text-[17px] font-extrabold uppercase tracking-[-0.01em] text-[var(--register-green)]">
+                MeraMohalla
               </span>
             </div>
             <p className="max-w-md text-[14px] text-[var(--ink-soft)]">
@@ -274,6 +288,15 @@ export function AppShell({
                   className="text-[var(--ink)] underline-offset-4 hover:text-[var(--register-green)] hover:underline"
                 >
                   {dict.footer.privacy}
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 font-semibold text-[var(--register-green)] underline-offset-4 hover:underline"
+                >
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  {dict.footer.admin}
                 </Link>
               </li>
               <li>
@@ -326,7 +349,7 @@ export function AppShell({
         aria-label="Mobile navigation"
         className="no-print pb-safe fixed inset-x-3 bottom-3 z-40 lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-5 items-end rounded-full border border-[var(--hairline)]/80 bg-[var(--paper-surface)]/92 px-2 shadow-[var(--shadow-soft-hover)] backdrop-blur-md">
+        <div className="mx-auto grid w-full max-w-md grid-cols-5 items-end rounded-full border border-[var(--hairline)]/80 bg-[var(--paper-surface)]/92 px-2 shadow-[var(--shadow-soft-hover)] backdrop-blur-md">
           <Link
             href="/"
             aria-current={pathname === '/' ? 'page' : undefined}

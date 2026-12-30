@@ -45,7 +45,7 @@ export async function POST(
   }
 
   // Ownership check: only the reporter (or an authority) can retry their pending report
-  if (report.user_id !== auth.userId && auth.role !== 'authority') {
+  if (report.user_id !== auth.userId && auth.role !== 'authority' && auth.role !== 'admin') {
     return NextResponse.json({ error: 'Forbidden.' }, { status: 403 });
   }
 

@@ -35,7 +35,6 @@
   --font-display: 'Archivo', 'Arial Narrow', system-ui, sans-serif;
   --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-urdu: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif;
 }
 
 @theme inline {
@@ -57,6 +56,8 @@
 @layer base {
   html {
     font-size: 16px;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
     scroll-padding-top: calc(var(--header-height) + 1rem);
     scroll-behavior: smooth;
     scroll-padding-bottom: calc(var(--mobile-nav-height) + 1rem);
@@ -70,12 +71,26 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  html[dir='rtl'] body {
-    font-family: var(--font-urdu);
-    line-height: 2;
+  /* All-device safety: media and long words never force horizontal scroll */
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
   }
+
+  /* 16px form text on phones stops iOS Safari auto-zooming on focus */
+  @media (max-width: 639px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+
 
   :focus-visible {
     outline: 2px solid var(--register-green);
@@ -95,16 +110,7 @@
   letter-spacing: -0.02em;
 }
 
-html[dir='rtl'] .font-display {
-  font-family: var(--font-urdu);
-  letter-spacing: 0;
-  line-height: 1.9;
-}
 
-.font-urdu {
-  font-family: var(--font-urdu);
-  line-height: 2;
-}
 
 .font-mono-num {
   font-family: var(--font-mono);
@@ -120,12 +126,6 @@ html[dir='rtl'] .font-display {
   color: var(--ink-muted);
 }
 
-html[dir='rtl'] .section-kicker {
-  font-family: var(--font-urdu);
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: 13px;
-}
 
 /* Card surface — soft modern register */
 .register-card {
@@ -273,6 +273,15 @@ html[dir='rtl'] .section-kicker {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Hide scrollbars on horizontally scrolling filter rows (touch still works) */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
@@ -318,6 +327,7 @@ html[dir='rtl'] .section-kicker {
 
 .leaflet-popup-content {
   margin: 0.75rem 0.9rem;
+  max-width: min(78vw, 320px);
 }
 
 .leaflet-control-zoom a {

@@ -15,7 +15,7 @@ export type IssueStatus =
   | 'fixed'
   | 'rejected';
 
-export type UserRole = 'citizen' | 'authority';
+export type UserRole = 'citizen' | 'councilor' | 'authority' | 'admin';
 
 export type Department =
   | 'police'
@@ -30,6 +30,9 @@ export type ProfileRow = {
   id: string;
   role: UserRole;
   department: string | null;
+  /** Assigned neighborhood for councilors (matches issues.area). */
+  area: string | null;
+  display_name: string | null;
 };
 
 export type IssueRow = {
@@ -112,11 +115,15 @@ export type Database = {
           id: string;
           role?: UserRole;
           department?: string | null;
+          area?: string | null;
+          display_name?: string | null;
         };
         Update: {
           id?: string;
           role?: UserRole;
           department?: string | null;
+          area?: string | null;
+          display_name?: string | null;
         };
         Relationships: [];
       };

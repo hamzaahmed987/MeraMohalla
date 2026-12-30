@@ -43,7 +43,7 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         name: 'Report an Issue',
         short_name: 'Report',
-        description: 'Submit a Karachi civic issue in Urdu, Roman Urdu, or English',
+        description: 'Submit a Karachi civic issue in Roman Urdu or English',
         url: '/report',
       },
       {

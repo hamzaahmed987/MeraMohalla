@@ -138,7 +138,11 @@ export default async function IssueDetailPage({
           .not('photo_path', 'is', null)
       : null;
 
-    if (photoCountQuery && auth && auth.role !== 'authority') {
+    const canInspectPhotos =
+      auth?.role === 'admin' ||
+      auth?.role === 'authority' ||
+      (auth?.role === 'councilor' && auth.area === issue.area);
+    if (photoCountQuery && auth && !canInspectPhotos) {
       photoCountQuery = photoCountQuery.eq('user_id', auth.userId);
     }
 
@@ -185,16 +189,19 @@ export default async function IssueDetailPage({
           Back to Karachi Map
         </Link>
 
-        {auth?.role === 'authority' && (
+        {auth &&
+          (auth.role === 'admin' ||
+            auth.role === 'councilor' ||
+            auth.role === 'authority') && (
           <Link
-            href="/dashboard"
+            href="/admin"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-3 font-mono text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--paper-dark)]"
           >
             <ShieldCheck
               className="h-4 w-4 text-[var(--register-green)]"
               aria-hidden="true"
             />
-            Open in Department Desk →
+            Open in Admin Panel →
           </Link>
         )}
       </div>
@@ -337,7 +344,7 @@ export default async function IssueDetailPage({
         </div>
       </article>
 
-      {/* Private Photos Viewer (Reporter + Authority only) */}
+      {/* Private Photos Viewer (Reporter + Staff only) */}
       <IssuePhotosCard
         issueId={issue.id}
         authorizedPhotoCount={authorizedPhotoCount}

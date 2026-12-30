@@ -22,8 +22,7 @@ export default function AboutPage() {
           MeraMohalla is an independent public noticeboard and civic record
           register built for Karachi neighbourhoods. Residents log open
           manholes, dead streetlights, broken roads, garbage piles, water or
-          sewage leaks, and street safety incidents in Urdu, Roman Urdu, or
-          English.
+          sewage leaks, and street safety incidents in Roman Urdu or English.
         </p>
       </section>
 

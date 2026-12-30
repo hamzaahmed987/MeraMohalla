@@ -134,7 +134,7 @@ interface ReportFormProps {
 }
 
 export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
-  const { dict, locale } = useI18n();
+  const { dict } = useI18n();
   const { markReportSubmitted } = usePwaInstall();
 
   const [auth, setAuth] = React.useState<AuthContext | null>(initialAuth);
@@ -298,6 +298,8 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
       isAnonymous: true,
       role: 'citizen',
       department: null,
+      area: null,
+      displayName: null,
     });
     return true;
   }
@@ -426,7 +428,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
     if (!Ctor) return;
 
     const recognition = new Ctor();
-    recognition.lang = locale === 'ur' ? 'ur-PK' : 'en-PK';
+    recognition.lang = 'en-PK';
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.onresult = (event) => {
@@ -598,7 +600,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]"
+          className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-8"
         >
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
             <div>
@@ -655,7 +657,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
           initial={{ opacity: 0, y: 24, rotate: -0.6 }}
           animate={{ opacity: 1, y: 0, rotate: 0 }}
           transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-          className="relative rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)] sm:p-7"
+          className="relative rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-7"
         >
           {/* Perforated Parchi Header */}
           <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-dashed border-[var(--hairline)] pb-4">
@@ -1136,7 +1138,7 @@ export function ReportForm({ initialAuth, initialReports }: ReportFormProps) {
                 ))}
               </div>
 
-              <div className="h-[280px] w-full overflow-hidden rounded-2xl border border-[var(--hairline)] shadow-[var(--shadow-soft)]">
+              <div className="h-[min(280px,45dvh)] min-h-[220px] w-full overflow-hidden rounded-2xl border border-[var(--hairline)] shadow-[var(--shadow-soft)] sm:h-[280px]">
                 <LocationPickerMap
                   lat={coords.lat}
                   lng={coords.lng}

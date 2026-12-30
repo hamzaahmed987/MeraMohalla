@@ -6,7 +6,7 @@ import { AssistantChat } from '@/components/assistant/assistant-chat';
 export const metadata: Metadata = {
   title: 'Ask MeraMohalla Assistant',
   description:
-    'Ask questions about open street issues, manholes, streetlights, and repair records across Karachi in Urdu, Roman Urdu, or English.',
+    'Ask questions about open street issues, manholes, streetlights, and repair records across Karachi in Roman Urdu or English.',
 };
 
 export const dynamic = 'force-dynamic';

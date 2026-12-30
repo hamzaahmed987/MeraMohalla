@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getServerAuthContext } from '@/lib/supabase/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
+import { canUpdateIssue, isStaffRole, ROLE_LABELS } from '@/lib/constants/roles';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,11 +39,11 @@ export async function PATCH(
     );
   }
 
-  if (auth.role !== 'authority') {
+  if (!isStaffRole(auth.role)) {
     return NextResponse.json(
       {
         error:
-          'Forbidden: only simulated authority accounts can update issue status.',
+          'Forbidden: only admin, councilor, or department officer accounts can update issue status.',
       },
       { status: 403 }
     );
@@ -88,6 +89,18 @@ export async function PATCH(
     return NextResponse.json({ error: 'Issue not found.' }, { status: 404 });
   }
 
+  // Councilors may only act inside their assigned area.
+  if (!canUpdateIssue(auth.role, auth.area, existing.area)) {
+    return NextResponse.json(
+      {
+        error: auth.area
+          ? `Forbidden: this issue is in ${existing.area}, outside your assigned area (${auth.area}).`
+          : 'Forbidden: no area is assigned to your councilor account yet. Ask an admin to assign your area.',
+      },
+      { status: 403 }
+    );
+  }
+
   const nextStatus = parsed.data.status;
   const cleanNote = parsed.data.note?.trim() || null;
 
@@ -119,7 +132,7 @@ export async function PATCH(
   // 5. Append status_history audit entry
   const historyNote =
     cleanNote ??
-    `Status updated to ${nextStatus.replace('_', ' ')} by simulated authority${auth.department ? ` (${auth.department})` : ''}.`;
+    `Status updated to ${nextStatus.replace('_', ' ')} by ${ROLE_LABELS[auth.role]}${auth.role === 'councilor' && auth.area ? ` (${auth.area})` : auth.department ? ` (${auth.department})` : ''}.`;
 
   const { data: historyEntry, error: historyError } = await admin
     .from('status_history')

@@ -14,7 +14,6 @@ interface I18nContextValue {
   setLocale: (next: Locale) => void;
   t: Dictionary;
   dict: Dictionary;
-  isRtl: boolean;
 }
 
 const I18nContext = React.createContext<I18nContextValue>({
@@ -22,7 +21,6 @@ const I18nContext = React.createContext<I18nContextValue>({
   setLocale: () => {},
   t: DICTIONARIES.roman,
   dict: DICTIONARIES.roman,
-  isRtl: false,
 });
 
 const subscribeNoop = () => () => {};
@@ -31,7 +29,8 @@ function getStoredLocale(): Locale {
   if (typeof window === 'undefined') return 'roman';
   try {
     const val = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-    if (val === 'en' || val === 'ur' || val === 'roman') return val;
+    // Urdu script locale was removed; a previously saved 'ur' falls back to Roman Urdu.
+    if (val === 'en' || val === 'roman') return val;
   } catch {
     // Ignore storage read errors
   }
@@ -50,14 +49,12 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const locale = overrideLocale ?? stored;
   const t = DICTIONARIES[locale];
-  const isRtl = locale === 'ur';
 
   React.useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
-    document.documentElement.lang =
-      locale === 'ur' ? 'ur' : locale === 'en' ? 'en' : 'en-PK';
-  }, [locale, isRtl]);
+    document.documentElement.dir = 'ltr';
+    document.documentElement.lang = locale === 'en' ? 'en' : 'en-PK';
+  }, [locale]);
 
   const setLocale = React.useCallback((next: Locale) => {
     setOverrideLocale(next);
@@ -69,8 +66,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = React.useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, t, dict: t, isRtl }),
-    [locale, setLocale, t, isRtl]
+    () => ({ locale, setLocale, t, dict: t }),
+    [locale, setLocale, t]
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
