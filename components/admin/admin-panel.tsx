@@ -48,6 +48,8 @@ import {
   type TeamUser,
 } from '@/components/admin/team-management';
 import { Button } from '@/components/ui/button';
+import { Button as UiButton } from '@/app/ui/button';
+import { PageHeader } from '@/app/ui/page-header';
 import { cn } from '@/lib/utils';
 
 export interface AdminPanelAuth {
@@ -392,32 +394,28 @@ export function AdminPanel({
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="font-display text-[24px] font-extrabold leading-tight text-[var(--ink)] sm:text-[28px]">
-            {isCouncilor ? 'Mere Area ke Maslay' : 'Admin Panel'}
-          </h1>
-          <p className="mt-0.5 text-[13px] text-[var(--ink-soft)]">
-            {ROLE_LABELS[auth.role]} · {scopeLabel} ·{' '}
-            {auth.displayName ?? auth.email}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <Button type="button" size="sm" variant="ghost" onClick={() => router.refresh()}>
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            Refresh
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => exportQueueCsv()} disabled={queue.length === 0}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Export
-          </Button>
-          <Button type="button" size="sm" variant="ghost" onClick={() => void handleSignOut()}>
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            Sign Out
-          </Button>
-        </div>
-      </header>
+      {/* Header — Vizara PageHeader pattern */}
+      <PageHeader
+        compact
+        title={isCouncilor ? 'Mere Area ke Maslay' : 'Admin Panel'}
+        intro={`${ROLE_LABELS[auth.role]} · ${scopeLabel} · ${auth.displayName ?? auth.email}`}
+        actions={
+          <>
+            <UiButton variant="ghost" onClick={() => router.refresh()}>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              Refresh
+            </UiButton>
+            <UiButton variant="ghost" onClick={() => exportQueueCsv()} disabled={queue.length === 0}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Export
+            </UiButton>
+            <UiButton variant="ghost" onClick={() => void handleSignOut()}>
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              Sign Out
+            </UiButton>
+          </>
+        }
+      />
 
       {/* Main tabs (admin only) */}
       {auth.role === 'admin' && (

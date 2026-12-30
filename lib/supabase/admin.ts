@@ -16,3 +16,6 @@ export function createAdminClient() {
     },
   });
 }
+
+// Vizara naming: serviceDb() is the service-role Supabase client (server only).
+export const serviceDb = createAdminClient;

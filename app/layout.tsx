@@ -1,12 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource/archivo/700.css';
-import '@fontsource/archivo/800.css';
-import '@fontsource/ibm-plex-sans/400.css';
-import '@fontsource/ibm-plex-sans/500.css';
-import '@fontsource/ibm-plex-sans/600.css';
-import '@fontsource/ibm-plex-sans/700.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/600.css';
+import { Bricolage_Grotesque, Figtree } from 'next/font/google';
 
 import { getServerAuthContext } from '@/lib/supabase/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -14,7 +7,11 @@ import { I18nProvider } from '@/lib/i18n/context';
 import { AppShell } from '@/components/layout/app-shell';
 import type { TickerIssueItem } from '@/components/layout/mohalla-ticker';
 import { PwaInstallProvider } from '@/components/pwa/install-app-prompt';
-import './globals.css';
+import './theme.css';
+
+// Vizara brand fonts, self-hosted at build time via next/font (no Google request from browser).
+const bricolage = Bricolage_Grotesque({ subsets: ['latin'], variable: '--font-bricolage', display: 'swap' });
+const figtree = Figtree({ subsets: ['latin'], variable: '--font-figtree', display: 'swap' });
 
 export const metadata: Metadata = {
   title: {
@@ -84,7 +81,7 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${bricolage.variable} ${figtree.variable}`}>
       <body className="min-h-dvh antialiased">
         <I18nProvider>
           <PwaInstallProvider>

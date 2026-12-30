@@ -6,3 +6,6 @@ export function createClient() {
   const { url, publishableKey } = getPublicSupabaseEnv();
   return createBrowserClient<Database>(url, publishableKey);
 }
+
+// Vizara naming: browserDb() is the browser Supabase client.
+export const browserDb = createClient;

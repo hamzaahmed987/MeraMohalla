@@ -73,8 +73,8 @@ export function AppShell({
       </div>
 
       {/* Light sticky header — wordmark in Display, green as accent only */}
-      <header className="no-print sticky top-0 z-40 border-b border-[var(--hairline)]/70 bg-[var(--paper)]/85 text-[var(--ink)] backdrop-blur-md">
-        <div className="mx-auto flex min-h-[64px] max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
+      <header className="no-print sticky top-0 z-40 border-b border-ink/8 bg-cloud/92 text-ink shadow-[0_1px_0_#071c2d08,0_8px_24px_-18px_#071c2d33] backdrop-blur-[14px]">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-2 px-3 max-[600px]:h-16 sm:gap-3 sm:px-6">
           {/* Wordmark */}
           <Link
             href="/"
