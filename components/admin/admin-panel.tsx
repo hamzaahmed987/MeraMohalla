@@ -5,16 +5,21 @@ import Link from 'next/link';
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   Copy,
+  Download,
   Flame,
   Loader2,
+  LogOut,
   MapPin,
   Navigation,
+  RefreshCw,
   Save,
   Search,
   ShieldCheck,
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import type {
   HotspotPairRow,
@@ -62,6 +67,8 @@ interface AdminPanelProps {
   fetchError: string | null;
   teamUsers?: TeamUser[];
   teamError?: string | null;
+  photoCounts?: Record<string, number>;
+  councilorsByArea?: Record<string, string>;
 }
 
 const QUICK_NOTES = [
@@ -94,7 +101,10 @@ export function AdminPanel({
   fetchError,
   teamUsers = [],
   teamError = null,
+  photoCounts = {},
+  councilorsByArea = {},
 }: AdminPanelProps) {
+  const router = useRouter();
   const isCouncilor = auth.role === 'councilor';
   const scopeLabel = isCouncilor
     ? auth.area
@@ -130,12 +140,17 @@ export function AdminPanel({
   );
   const [draftStatus, setDraftStatus] =
     React.useState<IssueStatus>('in_progress');
+  const [draftForId, setDraftForId] = React.useState<string | null>(null);
   const [draftNote, setDraftNote] = React.useState('');
   const [saving, setSaving] = React.useState(false);
   const [stampKey, setStampKey] = React.useState(0);
   const [saveMessage, setSaveMessage] = React.useState<string | null>(null);
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [copiedCoords, setCopiedCoords] = React.useState(false);
+  const [urgencyOnly, setUrgencyOnly] = React.useState(false);
+  const [mobileView, setMobileView] = React.useState<'queue' | 'detail'>(
+    'queue'
+  );
   const inspectorRef = React.useRef<HTMLElement | null>(null);
 
   // Live updates; councilors never receive other areas into their queue.
@@ -218,6 +233,7 @@ export function AdminPanel({
         return false;
       if (categoryFilter !== 'all' && issue.category !== categoryFilter)
         return false;
+      if (urgencyOnly && issue.urgency < 4) return false;
       if (statusFilter === 'open' && !isOpenStatus(issue.status)) return false;
       if (
         statusFilter !== 'all' &&
@@ -232,28 +248,69 @@ export function AdminPanel({
       }
       return true;
     });
-  }, [issues, areaFilter, departmentFilter, categoryFilter, statusFilter, searchQuery]);
+  }, [issues, areaFilter, departmentFilter, categoryFilter, statusFilter, searchQuery, urgencyOnly]);
 
   const selectedIssue = React.useMemo(
     () => queue.find((i) => i.id === selectedId) ?? queue[0] ?? null,
     [queue, selectedId]
   );
 
+  // Status dropdown follows the selected issue until the user edits it
+  // for that specific issue (no stale status when filters change).
+  const effectiveDraftStatus: IssueStatus =
+    selectedIssue && draftForId === selectedIssue.id
+      ? draftStatus
+      : (selectedIssue?.status ?? 'in_progress');
+
+  async function handleSignOut() {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    await fetch('/api/auth/signout', { method: 'POST' });
+    router.refresh();
+  }
+
+  function exportQueueCsv() {
+    const header =
+      'tracking_code,title,area,category,department,status,urgency,confirmations,days_open,lat,lng,reported_at';
+    const escape = (value: string | number) =>
+      `"${String(value).replace(/"/g, '""')}"`;
+    const rows = queue.map((issue) =>
+      [
+        formatTrackingCode(issue.id),
+        issue.title,
+        issue.area,
+        issue.category,
+        issue.department,
+        issue.status,
+        issue.urgency,
+        issue.report_count,
+        getDaysOpen(issue.created_at, issue.resolved_at),
+        issue.lat,
+        issue.lng,
+        issue.created_at,
+      ]
+        .map(escape)
+        .join(',')
+    );
+    const blob = new Blob([[header, ...rows].join('\n')], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `meramohalla-queue-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   function selectIssue(issue: IssueRow) {
     setSelectedId(issue.id);
     setDraftStatus(issue.status);
+    setDraftForId(issue.id);
     setDraftNote('');
     setSaveMessage(null);
     setSaveError(null);
-    // On phones/tablets the inspector sits below the queue — bring it in view.
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      window.setTimeout(() => {
-        inspectorRef.current?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'start',
-        });
-      }, 50);
-    }
+    setMobileView('detail');
   }
 
   async function handleSaveStatus(e: React.FormEvent) {
@@ -267,7 +324,7 @@ export function AdminPanel({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          status: draftStatus,
+          status: effectiveDraftStatus,
           note: draftNote.trim() || undefined,
         }),
       });
@@ -296,12 +353,68 @@ export function AdminPanel({
   }
 
   const statCards = [
-    { label: 'Open Issues', value: stats.open },
-    { label: 'Urgent (U4–U5)', value: stats.urgent },
-    { label: 'Pending', value: stats.pending },
-    { label: 'In Progress', value: stats.inProgress },
-    { label: 'Fixed', value: stats.fixed },
+    {
+      label: 'Open Issues',
+      value: stats.open,
+      active: statusFilter === 'open' && !urgencyOnly,
+      onClick: () => {
+        setStatusFilter('open');
+        setUrgencyOnly(false);
+      },
+    },
+    {
+      label: 'Urgent (U4–U5)',
+      value: stats.urgent,
+      active: urgencyOnly,
+      onClick: () => {
+        setStatusFilter('open');
+        setUrgencyOnly(true);
+      },
+    },
+    {
+      label: 'Pending',
+      value: stats.pending,
+      active: statusFilter === 'pending',
+      onClick: () => {
+        setStatusFilter('pending');
+        setUrgencyOnly(false);
+      },
+    },
+    {
+      label: 'In Progress',
+      value: stats.inProgress,
+      active: statusFilter === 'in_progress',
+      onClick: () => {
+        setStatusFilter('in_progress');
+        setUrgencyOnly(false);
+      },
+    },
+    {
+      label: 'Fixed',
+      value: stats.fixed,
+      active: statusFilter === 'fixed',
+      onClick: () => {
+        setStatusFilter('fixed');
+        setUrgencyOnly(false);
+      },
+    },
   ] as const;
+
+  const categoryBreakdown = React.useMemo(() => {
+    const counts = new Map<IssueCategory, number>();
+    for (const issue of issues) {
+      if (!isOpenStatus(issue.status)) continue;
+      counts.set(issue.category, (counts.get(issue.category) ?? 0) + 1);
+    }
+    return ISSUE_CATEGORIES.map((cat) => ({
+      category: cat,
+      count: counts.get(cat) ?? 0,
+    })).filter((row) => row.count > 0);
+  }, [issues]);
+  const maxCategoryCount = Math.max(
+    1,
+    ...categoryBreakdown.map((row) => row.count)
+  );
 
   return (
     <div className="space-y-5">
@@ -322,6 +435,36 @@ export function AdminPanel({
           </span>
           {' · '}Sorted by Urgency × Days Open
         </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => router.refresh()}
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Refresh
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void exportQueueCsv()}
+            disabled={queue.length === 0}
+          >
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export Queue CSV ({queue.length})
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => void handleSignOut()}
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Sign Out
+          </Button>
+        </div>
       </header>
 
       {isCouncilor && !auth.area && (
@@ -351,9 +494,18 @@ export function AdminPanel({
       {/* Stats */}
       <div className="grid grid-cols-2 gap-2.5 min-[480px]:grid-cols-3 lg:grid-cols-5">
         {statCards.map((card) => (
-          <div
+          <button
             key={card.label}
-            className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-3.5 shadow-[var(--shadow-soft)]"
+            type="button"
+            onClick={card.onClick}
+            aria-pressed={card.active}
+            title={`Filter queue: ${card.label}`}
+            className={cn(
+              'rounded-2xl border p-3.5 text-start shadow-[var(--shadow-soft)] transition duration-200 ease-out cursor-pointer',
+              card.active
+                ? 'border-[var(--register-green)] bg-[var(--register-green-tint)]'
+                : 'border-[var(--hairline)] bg-[var(--paper-card)] hover:border-[var(--register-green)]'
+            )}
           >
             <p className="font-display text-[24px] font-extrabold tabular-nums text-[var(--ink)]">
               {card.value}
@@ -361,7 +513,7 @@ export function AdminPanel({
             <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
               {card.label}
             </p>
-          </div>
+          </button>
         ))}
       </div>
 
@@ -403,6 +555,54 @@ export function AdminPanel({
                 )}
               >
                 {area} · {count} open
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Open issues by category */}
+      {categoryBreakdown.length > 0 && (
+        <section
+          aria-label="Open issues by category"
+          className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[var(--shadow-soft)]"
+        >
+          <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+            Open issues by category — tap to filter
+          </h2>
+          <div className="mt-3 grid grid-cols-1 gap-2 min-[560px]:grid-cols-2 lg:grid-cols-4">
+            {categoryBreakdown.map(({ category, count }) => (
+              <button
+                key={category}
+                type="button"
+                aria-pressed={categoryFilter === category}
+                onClick={() =>
+                  setCategoryFilter(
+                    categoryFilter === category ? 'all' : category
+                  )
+                }
+                className={cn(
+                  'rounded-xl border p-3 text-start cursor-pointer',
+                  categoryFilter === category
+                    ? 'border-[var(--register-green)] bg-[var(--register-green-tint)]'
+                    : 'border-[var(--hairline)] bg-[var(--paper)] hover:border-[var(--register-green)]'
+                )}
+              >
+                <span className="flex items-center justify-between gap-2 text-[13px] font-bold text-[var(--ink)]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CategoryGlyph category={category} className="h-4 w-4" />
+                    {CATEGORY_META[category].label}
+                  </span>
+                  <span className="tabular-nums">{count}</span>
+                </span>
+                <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--paper-dark)]">
+                  <span
+                    className="block h-full rounded-full bg-[var(--register-green)]"
+                    style={{
+                      width: `${Math.round((count / maxCategoryCount) * 100)}%`,
+                    }}
+                  />
+                </span>
               </button>
             ))}
           </div>
@@ -491,20 +691,81 @@ export function AdminPanel({
         </select>
       </section>
 
+      {/* Mobile: Queue / Detail tabs (desktop shows both side by side) */}
+      <div
+        role="tablist"
+        aria-label="Queue or issue detail"
+        className="grid grid-cols-2 gap-1 rounded-full border border-[var(--hairline)] bg-[var(--paper-surface)] p-1 shadow-[var(--shadow-soft)] lg:hidden"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileView === 'queue'}
+          onClick={() => setMobileView('queue')}
+          className={cn(
+            'min-h-[44px] rounded-full text-[13px] font-bold cursor-pointer',
+            mobileView === 'queue'
+              ? 'bg-[var(--register-green)] text-white'
+              : 'text-[var(--ink-soft)]'
+          )}
+        >
+          Queue ({queue.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileView === 'detail'}
+          onClick={() => setMobileView('detail')}
+          className={cn(
+            'min-h-[44px] rounded-full text-[13px] font-bold cursor-pointer',
+            mobileView === 'detail'
+              ? 'bg-[var(--register-green)] text-white'
+              : 'text-[var(--ink-soft)]'
+          )}
+        >
+          Issue Detail
+        </button>
+      </div>
+
       {/* Queue + Inspector */}
       <div className="grid min-w-0 gap-5 lg:grid-cols-12">
-        <section className="min-w-0 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)] lg:col-span-6">
+        <section
+          className={cn(
+            'min-w-0 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)] lg:col-span-6',
+            mobileView === 'detail' && 'hidden lg:block'
+          )}
+        >
           <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
             <span>QUEUE ({queue.length})</span>
             <span>URGENCY × DAYS</span>
           </div>
 
           {queue.length === 0 ? (
-            <p className="p-6 text-center text-[14px] text-[var(--ink-soft)]">
-              {isCouncilor && !auth.area
-                ? 'Area assign honay ke baad aap ki queue yahan aayegi.'
-                : 'Is filter mein koi issue nahi hai. Filter change karke dekhein.'}
-            </p>
+            <div className="p-6 text-center">
+              <p className="text-[14px] text-[var(--ink-soft)]">
+                {isCouncilor && !auth.area
+                  ? 'Area assign honay ke baad aap ki queue yahan aayegi.'
+                  : 'Is filter mein koi issue nahi hai.'}
+              </p>
+              {!(isCouncilor && !auth.area) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setCategoryFilter('all');
+                    setDepartmentFilter('all');
+                    setStatusFilter('open');
+                    setUrgencyOnly(false);
+                    if (!isCouncilor) setAreaFilter('all');
+                  }}
+                >
+                  Clear Filters
+                </Button>
+              )}
+            </div>
           ) : (
             <ul className="max-h-[70dvh] divide-y divide-[var(--hairline)] overflow-y-auto lg:max-h-[680px]">
               {queue.map((issue) => {
@@ -539,8 +800,25 @@ export function AdminPanel({
                             />
                           )}
                         </span>
-                        <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[var(--ink-muted)]">
+                        <span
+                          className={cn(
+                            'shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums',
+                            isOpenStatus(issue.status) && days >= 14
+                              ? 'bg-[var(--signal-red-tint)] text-[var(--signal-red)]'
+                              : isOpenStatus(issue.status) && days >= 7
+                                ? 'bg-[var(--haldi-amber-tint)] text-[var(--haldi-amber-dark)]'
+                                : 'text-[var(--ink-muted)]'
+                          )}
+                          title={
+                            isOpenStatus(issue.status) && days >= 7
+                              ? `Open for ${days} days — needs attention`
+                              : undefined
+                          }
+                        >
                           U{issue.urgency} · {days}d
+                          {isOpenStatus(issue.status) && days >= 14
+                            ? ' · purana'
+                            : ''}
                         </span>
                       </div>
                       <p className="mt-1 line-clamp-2 text-[14px] font-bold text-[var(--ink)]">
@@ -565,7 +843,13 @@ export function AdminPanel({
           )}
         </section>
 
-        <section ref={inspectorRef} className="min-w-0 scroll-mt-24 lg:col-span-6">
+        <section
+          ref={inspectorRef}
+          className={cn(
+            'min-w-0 scroll-mt-24 lg:col-span-6',
+            mobileView === 'queue' && 'hidden lg:block'
+          )}
+        >
           {!selectedIssue ? (
             <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-6 text-center text-[14px] text-[var(--ink-soft)]">
               Queue se ek issue select karein — location, photo evidence, aur
@@ -573,6 +857,14 @@ export function AdminPanel({
             </div>
           ) : (
             <div className="space-y-4 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[var(--shadow-soft)] sm:p-5 lg:sticky lg:top-24">
+              <button
+                type="button"
+                onClick={() => setMobileView('queue')}
+                className="inline-flex min-h-[40px] items-center gap-1.5 text-[13px] font-bold text-[var(--register-green)] lg:hidden cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                Back to Queue
+              </button>
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--hairline)] pb-4">
                 <div className="min-w-0">
                   <p className="font-mono text-[12px] font-bold text-[var(--register-green)]">
@@ -606,6 +898,27 @@ export function AdminPanel({
                 <p className="font-mono text-[12px] tabular-nums text-[var(--ink-soft)]">
                   {selectedIssue.lat.toFixed(5)}, {selectedIssue.lng.toFixed(5)}
                 </p>
+                <p className="mt-1 text-[12px] text-[var(--ink-soft)]">
+                  Area Councilor:{' '}
+                  <strong className="text-[var(--ink)]">
+                    {councilorsByArea[selectedIssue.area] ??
+                      'Not assigned yet'}
+                  </strong>{' '}
+                  · Reported{' '}
+                  {new Date(selectedIssue.created_at).toLocaleDateString(
+                    'en-PK',
+                    { day: 'numeric', month: 'short', year: 'numeric' }
+                  )}
+                </p>
+                <div className="mt-2.5 overflow-hidden rounded-xl border border-[var(--hairline)]">
+                  <iframe
+                    key={selectedIssue.id}
+                    title={`Map of issue location in ${selectedIssue.area}`}
+                    loading="lazy"
+                    className="h-44 w-full border-0 sm:h-52"
+                    src={`https://www.openstreetmap.org/export/embed.html?bbox=${selectedIssue.lng - 0.008}%2C${selectedIssue.lat - 0.005}%2C${selectedIssue.lng + 0.008}%2C${selectedIssue.lat + 0.005}&layer=mapnik&marker=${selectedIssue.lat}%2C${selectedIssue.lng}`}
+                  />
+                </div>
                 <div className="mt-2.5 flex flex-wrap gap-2">
                   <Button asChild size="sm">
                     <a
@@ -665,10 +978,11 @@ export function AdminPanel({
                   </label>
                   <select
                     id="admin-status-select"
-                    value={draftStatus}
-                    onChange={(e) =>
-                      setDraftStatus(e.target.value as IssueStatus)
-                    }
+                    value={effectiveDraftStatus}
+                    onChange={(e) => {
+                      setDraftStatus(e.target.value as IssueStatus);
+                      setDraftForId(selectedIssue.id);
+                    }}
                     className="mt-1.5 min-h-[48px] w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper)] px-3 text-[14px] font-bold text-[var(--ink)]"
                   >
                     {ISSUE_STATUSES.map((st) => (
@@ -742,8 +1056,9 @@ export function AdminPanel({
               </form>
 
               <IssuePhotosCard
+                key={selectedIssue.id}
                 issueId={selectedIssue.id}
-                authorizedPhotoCount={1}
+                authorizedPhotoCount={photoCounts[selectedIssue.id] ?? 0}
                 viewerRole={auth.role}
               />
             </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { AlertCircle, CheckCircle2, Loader2, Users } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, Search, Users } from 'lucide-react';
 import { ALL_AUTHORITY_DEPARTMENTS } from '@/lib/constants/issues';
 import { KARACHI_AREAS } from '@/lib/constants/karachi-areas';
 import { ALL_ROLES, ROLE_LABELS } from '@/lib/constants/roles';
@@ -61,6 +61,17 @@ export function TeamManagement({
   const [savingId, setSavingId] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(initialError);
   const [message, setMessage] = React.useState<string | null>(null);
+  const [search, setSearch] = React.useState('');
+  const [roleFilter, setRoleFilter] = React.useState<'all' | UserRole>('all');
+
+  const visibleUsers = users.filter((user) => {
+    if (roleFilter !== 'all' && user.role !== roleFilter) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return `${user.email} ${user.area ?? ''} ${user.department ?? ''}`
+      .toLowerCase()
+      .includes(q);
+  });
 
   async function reload() {
     try {
@@ -150,6 +161,41 @@ export function TeamManagement({
           </div>
         )}
 
+        {users.length > 0 && (
+          <div className="grid grid-cols-1 gap-2 min-[560px]:grid-cols-[1fr_220px]">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search team members by email or area"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search email ya area…"
+                className="min-h-[44px] w-full rounded-xl border border-[var(--hairline)] bg-[var(--paper)] pe-3 ps-9 text-[14px] text-[var(--ink)]"
+              />
+            </div>
+            <select
+              aria-label="Filter team by role"
+              value={roleFilter}
+              onChange={(e) =>
+                setRoleFilter(e.target.value as 'all' | UserRole)
+              }
+              className={selectClass}
+            >
+              <option value="all">All Roles ({users.length})</option>
+              {ALL_ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {ROLE_LABELS[role]} (
+                  {users.filter((u) => u.role === role).length})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
         {users.length === 0 ? (
           <p className="py-4 text-[14px] text-[var(--ink-soft)]">
             No registered email users yet. Ask councilors/officers to create an
@@ -157,7 +203,7 @@ export function TeamManagement({
           </p>
         ) : (
           <ul className="divide-y divide-[var(--hairline)]">
-            {users.map((user) => {
+            {visibleUsers.map((user) => {
               const draft = drafts[user.userId] ?? {
                 role: user.role,
                 area: user.area ?? KARACHI_AREAS[0].name,
@@ -291,6 +337,11 @@ export function TeamManagement({
               );
             })}
           </ul>
+        )}
+        {users.length > 0 && visibleUsers.length === 0 && (
+          <p className="py-3 text-center text-[13px] text-[var(--ink-soft)]">
+            Is search/filter mein koi team member nahi mila.
+          </p>
         )}
       </div>
     </section>

@@ -83,6 +83,46 @@ export default async function AdminPage() {
     }
   }
 
+  // Real photo counts per issue + who the councilor of each area is.
+  const photoCounts: Record<string, number> = {};
+  const councilorsByArea: Record<string, string> = {};
+  if (process.env.SUPABASE_SECRET_KEY && issues.length > 0) {
+    try {
+      const { createAdminClient } = await import('@/lib/supabase/admin');
+      const admin = createAdminClient();
+      const [photoRes, councilorRes] = await Promise.all([
+        admin
+          .from('reports')
+          .select('issue_id')
+          .not('photo_path', 'is', null)
+          .in(
+            'issue_id',
+            issues.map((i) => i.id)
+          )
+          .limit(2000),
+        admin
+          .from('profiles')
+          .select('area, display_name')
+          .eq('role', 'councilor')
+          .not('area', 'is', null),
+      ]);
+      for (const row of photoRes.data ?? []) {
+        if (row.issue_id) {
+          photoCounts[row.issue_id] = (photoCounts[row.issue_id] ?? 0) + 1;
+        }
+      }
+      // Pre-migration databases have no area column: councilorRes errors
+      // and this simply stays empty.
+      for (const row of councilorRes.data ?? []) {
+        if (row.area && !councilorsByArea[row.area]) {
+          councilorsByArea[row.area] = row.display_name ?? 'Area Councilor';
+        }
+      }
+    } catch {
+      // Photo counts / councilor names are enhancements, never blockers.
+    }
+  }
+
   let teamUsers: TeamUser[] = [];
   let teamError: string | null = null;
   if (auth.role === 'admin' && process.env.SUPABASE_SECRET_KEY) {
@@ -106,6 +146,8 @@ export default async function AdminPage() {
       fetchError={fetchError}
       teamUsers={teamUsers}
       teamError={teamError}
+      photoCounts={photoCounts}
+      councilorsByArea={councilorsByArea}
     />
   );
 }
