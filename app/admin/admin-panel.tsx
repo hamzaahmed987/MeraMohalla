@@ -44,10 +44,6 @@ import { CategoryGlyph } from '@/app/ui/civic-glyphs';
 import { StatusStamp } from '@/app/ui/status-stamp';
 import { UrgencyTicks } from '@/app/ui/urgency-ticks';
 import { IssuePhotosCard } from '@/app/ui/issue-photos-card';
-import {
-  TeamManagement,
-  type TeamUser,
-} from '@/app/admin/team-management';
 import { Button } from '@/app/ui/action-button';
 import { Button as UiButton } from '@/app/ui/button';
 import { PageHeader } from '@/app/ui/page-header';
@@ -67,8 +63,6 @@ interface AdminPanelProps {
   initialHotspots: HotspotPairRow[];
   auth: AdminPanelAuth;
   fetchError: string | null;
-  teamUsers?: TeamUser[];
-  teamError?: string | null;
   photoCounts?: Record<string, number>;
   councilorsByArea?: Record<string, string>;
 }
@@ -101,8 +95,6 @@ export function AdminPanel({
   initialHotspots,
   auth,
   fetchError,
-  teamUsers = [],
-  teamError = null,
   photoCounts = {},
   councilorsByArea = {},
 }: AdminPanelProps) {
@@ -153,7 +145,6 @@ export function AdminPanel({
   const [mobileView, setMobileView] = React.useState<'queue' | 'detail'>(
     'queue'
   );
-  const [mainTab, setMainTab] = React.useState<'issues' | 'team'>('issues');
   const inspectorRef = React.useRef<HTMLElement | null>(null);
 
   // Vizara data pattern: server-seeded queue, SWR revalidates on focus and
@@ -426,7 +417,7 @@ export function AdminPanel({
       {/* Header — Vizara PageHeader pattern */}
       <PageHeader
         compact
-        title={isCouncilor ? 'Mere Area ke Maslay' : 'Admin Panel'}
+        title={isCouncilor ? 'Mere Area ke Maslay' : 'Issues'}
         intro={`${ROLE_LABELS[auth.role]} · ${scopeLabel} · ${auth.displayName ?? auth.email}`}
         actions={
           <>
@@ -445,34 +436,6 @@ export function AdminPanel({
           </>
         }
       />
-
-      {/* Main tabs (admin only) */}
-      {auth.role === 'admin' && (
-        <div role="tablist" aria-label="Admin sections" className="flex gap-1 border-b border-hairline">
-          {(
-            [
-              ['issues', `Issues (${stats.open} open)`],
-              ['team', 'Team & Areas'],
-            ] as const
-          ).map(([tab, label]) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={mainTab === tab}
-              onClick={() => setMainTab(tab)}
-              className={cn(
-                '-mb-px min-h-[44px] border-b-2 px-4 text-[14px] font-bold cursor-pointer',
-                mainTab === tab
-                  ? 'border-teal-dark text-teal-dark'
-                  : 'border-transparent text-body hover:text-ink'
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
 
       {isCouncilor && !auth.area && (
         <div
@@ -498,8 +461,6 @@ export function AdminPanel({
         </div>
       )}
 
-      {mainTab === 'issues' && (
-        <>
       {/* Stats — one clean strip, tap to filter */}
       <div className="grid grid-cols-5 divide-x divide-hairline overflow-hidden rounded-2xl border border-hairline bg-surface">
         {statCards.map((card) => (
@@ -982,16 +943,6 @@ export function AdminPanel({
         </section>
       </div>
 
-        </>
-      )}
-
-      {auth.role === 'admin' && mainTab === 'team' && (
-        <TeamManagement
-          currentUserId={auth.userId}
-          initialUsers={teamUsers}
-          initialError={teamError}
-        />
-      )}
     </div>
   );
 }

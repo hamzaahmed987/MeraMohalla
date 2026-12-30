@@ -16,8 +16,9 @@ import type { AuthContext } from '@/lib/supabase/auth';
 import { DEPARTMENT_LABELS } from '@/lib/constants/issues';
 import { isStaffRole, ROLE_LABELS } from '@/lib/constants/roles';
 import { Button } from '@/app/ui/action-button';
-import { Input } from '@/app/ui/input';
-import { Label } from '@/app/ui/label';
+import { fieldClass, labelClass } from '@/app/ui/field';
+import { Notice } from '@/app/ui/notice';
+import { Eye, EyeOff } from 'lucide-react';
 import { cn, shortUserId } from '@/lib/utils';
 
 interface AuthPanelProps {
@@ -35,6 +36,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
   const [password, setPassword] = React.useState('');
 
   const [busy, setBusy] = React.useState<string | null>(null);
+  const [showPassword, setShowPassword] = React.useState(false);
   const [message, setMessage] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -222,11 +224,11 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
       )}
 
       {/* Email Sign-In / Sign-Up Form */}
-      <section className="rounded-2xl border border-hairline bg-surface p-5 shadow-panel sm:p-6">
+      <section>
         <div
           role="tablist"
           aria-label="Sign in or register"
-          className="grid grid-cols-2 gap-1.5 border-b border-hairline pb-4"
+          className="grid grid-cols-2 gap-1 rounded-full border border-hairline bg-cloud p-1"
         >
           <button
             type="button"
@@ -237,10 +239,10 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
               setError(null);
             }}
             className={cn(
-              'min-h-[42px] rounded-xl border text-[13px] font-bold transition duration-200 ease-out cursor-pointer',
+              'min-h-[44px] rounded-full text-[14px] font-bold transition-colors cursor-pointer',
               mode === 'signin'
-                ? 'border-transparent bg-teal-dark text-cloud'
-                : 'border-hairline bg-cloud text-ink'
+                ? 'bg-teal-dark text-white shadow-panel'
+                : 'text-body hover:text-ink'
             )}
           >
             Sign In
@@ -254,29 +256,29 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
               setError(null);
             }}
             className={cn(
-              'min-h-[42px] rounded-xl border text-[13px] font-bold transition duration-200 ease-out cursor-pointer',
+              'min-h-[44px] rounded-full text-[14px] font-bold transition-colors cursor-pointer',
               mode === 'signup'
-                ? 'border-transparent bg-teal-dark text-cloud'
-                : 'border-hairline bg-cloud text-ink'
+                ? 'bg-teal-dark text-white shadow-panel'
+                : 'text-body hover:text-ink'
             )}
           >
             Create Account
           </button>
         </div>
 
-        <form onSubmit={handleEmailSubmit} noValidate className="mt-4 space-y-4">
+        <form onSubmit={handleEmailSubmit} noValidate className="mt-6 space-y-4">
           {mode === 'signup' && (
-            <p className="rounded-xl border border-hairline bg-cloud p-3 text-[13px] text-body">
+            <Notice tone="info">
               New accounts are Karachi Resident accounts. Admin, Area
               Councilor, and Department Officer access is assigned by an
               admin — if you were given staff access, use Sign In with that
               email.
-            </p>
+            </Notice>
           )}
 
-          <div className="space-y-1.5">
-            <Label htmlFor="auth-email">Email Address</Label>
-            <Input
+          <label className={labelClass}>
+            Email Address
+            <input
               id="auth-email"
               type="email"
               autoComplete="email"
@@ -284,48 +286,66 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@example.com"
               required
+              className={fieldClass}
             />
-          </div>
+          </label>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="auth-password">Password</Label>
-            <Input
-              id="auth-password"
-              type="password"
-              autoComplete={
-                mode === 'signin' ? 'current-password' : 'new-password'
-              }
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter your password"
-              required
-            />
-          </div>
+          <label className={labelClass}>
+            Password
+            <span className="relative block">
+              <input
+                id="auth-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={
+                  mode === 'signin' ? 'current-password' : 'new-password'
+                }
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter your password"
+                required
+                className={`${fieldClass} pr-11`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 cursor-pointer place-items-center rounded-[10px] text-muted hover:text-teal-dark"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-5 w-5" aria-hidden="true" />
+                )}
+              </button>
+            </span>
+          </label>
 
           {error && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-xl border border-alert bg-alert-soft p-3 text-[13px] font-semibold text-alert"
-            >
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
+            <Notice tone="alert">
+              <span className="flex items-start gap-2 font-semibold">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {error}
+              </span>
+            </Notice>
           )}
 
           {message && (
-            <div
-              role="status"
-              className="flex items-start gap-2 rounded-xl border border-ok bg-ok-soft p-3 text-[13px] font-semibold text-ok"
-            >
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{message}</span>
-            </div>
+            <Notice tone="ok">
+              <span className="flex items-start gap-2 font-semibold">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {message}
+              </span>
+            </Notice>
           )}
 
-          <Button type="submit" disabled={busy === 'email'} className="w-full">
+          <button
+            type="submit"
+            disabled={busy === 'email'}
+            className="inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-ink px-5 text-[15px] font-bold text-white transition-colors hover:bg-teal-dark disabled:cursor-not-allowed disabled:opacity-50"
+          >
             {busy === 'email' && <Loader2 className="h-4 w-4 animate-spin" />}
             {mode === 'signin' ? 'Sign In' : 'Create Account'}
-          </Button>
+          </button>
         </form>
       </section>
     </div>
