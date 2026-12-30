@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import { isVertexConfigured } from '@/lib/ai/model';
-import { AssistantChat } from '@/components/assistant/assistant-chat';
+import { AssistantChat } from '@/app/assistant/assistant-chat';
 
 export const metadata: Metadata = {
   title: 'Ask MeraMohalla Assistant',
@@ -15,11 +15,11 @@ export default function AssistantPage() {
   if (!isSupabaseConfigured() || !isVertexConfigured()) {
     return (
       <div className="mx-auto max-w-xl py-8">
-        <div className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]">
-          <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
+        <div className="rounded-3xl border border-hairline bg-surface p-8 shadow-panel">
+          <h1 className="font-display text-[21px] font-bold text-ink tracking-[-.03em]">
             Mohalla Assistant is temporarily unavailable
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--ink-soft)]">
+          <p className="mt-2 text-[14px] text-body">
             Please browse the live map or City Stats ledger in the meantime. For
             emergencies in Karachi, call Police 15 or Rescue 1122.
           </p>

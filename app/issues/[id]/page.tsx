@@ -25,17 +25,17 @@ import {
   matchIssueByCodeOrId,
   parseTrackingQuery,
 } from '@/lib/constants/tracking';
-import { CategoryGlyph } from '@/components/icons/civic-glyphs';
-import { StatusStamp } from '@/components/ui/status-stamp';
-import { UrgencyTicks } from '@/components/ui/urgency-ticks';
-import { EvidencePlate } from '@/components/issues/evidence-plate';
-import { IssueConfirmCard } from '@/components/issues/issue-confirm-card';
-import { IssuePhotosCard } from '@/components/issues/issue-photos-card';
+import { CategoryGlyph } from '@/app/ui/civic-glyphs';
+import { StatusStamp } from '@/app/ui/status-stamp';
+import { UrgencyTicks } from '@/app/ui/urgency-ticks';
+import { EvidencePlate } from '@/app/ui/evidence-plate';
+import { IssueConfirmCard } from '@/app/ui/issue-confirm-card';
+import { IssuePhotosCard } from '@/app/ui/issue-photos-card';
 import {
   DaysOpenCounter,
   DrawingTimeline,
   IssueShareBar,
-} from '@/components/issues/issue-detail-client';
+} from '@/app/ui/issue-detail-client';
 
 export const dynamic = 'force-dynamic';
 
@@ -183,7 +183,7 @@ export default async function IssueDetailPage({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/"
-          className="inline-flex min-h-[40px] items-center gap-1.5 font-mono text-[13px] font-bold text-[var(--register-green)] underline-offset-4 hover:underline"
+          className="inline-flex min-h-[40px] items-center gap-1.5 font-mono text-[13px] font-bold text-teal-dark underline-offset-4 hover:underline"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to Karachi Map
@@ -195,10 +195,10 @@ export default async function IssueDetailPage({
             auth.role === 'authority') && (
           <Link
             href="/admin"
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--hairline)] bg-[var(--paper-card)] px-3 font-mono text-[12px] font-bold text-[var(--ink)] hover:bg-[var(--paper-dark)]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 font-mono text-[12px] font-bold text-ink hover:bg-brand-soft"
           >
             <ShieldCheck
-              className="h-4 w-4 text-[var(--register-green)]"
+              className="h-4 w-4 text-teal-dark"
               aria-hidden="true"
             />
             Open in Admin Panel →
@@ -207,18 +207,18 @@ export default async function IssueDetailPage({
       </div>
 
       {/* Main Municipal Complaint Slip */}
-      <article className="relative rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-7">
+      <article className="relative rounded-2xl border border-hairline bg-surface p-5 shadow-panel sm:p-7">
         {/* Top Register Header + Overlapping Rubber Stamp */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-hairline pb-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2 font-mono text-[12px]">
-              <span className="font-bold text-[var(--register-green)]">
+              <span className="font-bold text-teal-dark">
                 {code}
               </span>
-              <span aria-hidden="true" className="text-[var(--ink-muted)]">
+              <span aria-hidden="true" className="text-muted">
                 ·
               </span>
-              <span className="inline-flex items-center gap-1 font-sans font-semibold text-[var(--ink-soft)]">
+              <span className="inline-flex items-center gap-1 font-sans font-semibold text-body">
                 <CategoryGlyph
                   category={issue.category}
                   className="h-4 w-4 shrink-0"
@@ -227,17 +227,17 @@ export default async function IssueDetailPage({
               </span>
               {issue.is_demo && (
                 <>
-                  <span aria-hidden="true" className="text-[var(--ink-muted)]">
+                  <span aria-hidden="true" className="text-muted">
                     ·
                   </span>
-                  <span className="text-[11px] uppercase text-[var(--ink-muted)]">
+                  <span className="text-[11px] uppercase text-muted">
                     Sample Report
                   </span>
                 </>
               )}
             </div>
 
-            <h1 className="font-display text-[24px] font-extrabold leading-tight text-[var(--ink)] sm:text-[30px]">
+            <h1 className="font-display text-[24px] font-extrabold leading-tight text-ink sm:text-[30px] tracking-[-.03em]">
               {issue.title}
             </h1>
           </div>
@@ -247,7 +247,7 @@ export default async function IssueDetailPage({
 
         {/* Hotspot Warning Strip */}
         {isHotspot && (
-          <div className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--haldi-amber)] bg-[var(--haldi-amber-tint)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--haldi-amber-dark)]">
+          <div className="mt-4 flex items-start gap-2 rounded-xl border border-saffron bg-warn-soft px-3.5 py-2.5 text-[13px] font-semibold text-warn">
             <Flame className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               Police + Power dark zone — an open safety incident is within 150 m
@@ -258,7 +258,7 @@ export default async function IssueDetailPage({
 
         {/* Summary & Days Open Counter */}
         <div className="mt-4 space-y-4">
-          <p className="text-[16px] leading-[1.6] text-[var(--ink)]">
+          <p className="text-[16px] leading-[1.6] text-ink">
             {issue.summary}
           </p>
 
@@ -279,25 +279,25 @@ export default async function IssueDetailPage({
         </div>
 
         {/* Structured Register Fields — NEVER display exact coords for crime */}
-        <dl className="mt-5 grid grid-cols-1 gap-3 border-y border-[var(--hairline)] py-4 text-[14px] sm:grid-cols-2">
+        <dl className="mt-5 grid grid-cols-1 gap-3 border-y border-hairline py-4 text-[14px] sm:grid-cols-2">
           <div className="flex items-start gap-2.5">
             <MapPin
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--register-green)]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-teal-dark"
               aria-hidden="true"
             />
             <div>
-              <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+              <dt className="font-mono text-[11px] uppercase tracking-wider text-muted">
                 AREA &amp; LOCATION
               </dt>
-              <dd className="mt-0.5 font-bold text-[var(--ink)]">
+              <dd className="mt-0.5 font-bold text-ink">
                 {issue.area}
               </dd>
               {cat.isCrime ? (
-                <dd className="text-[12px] text-[var(--ink-muted)]">
+                <dd className="text-[12px] text-muted">
                   Area-level location only (exact coordinates hidden for safety)
                 </dd>
               ) : (
-                <dd className="font-mono text-[12px] text-[var(--ink-muted)]">
+                <dd className="font-mono text-[12px] text-muted">
                   {issue.lat.toFixed(4)}, {issue.lng.toFixed(4)}
                 </dd>
               )}
@@ -306,17 +306,17 @@ export default async function IssueDetailPage({
 
           <div className="flex items-start gap-2.5">
             <Building2
-              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--register-green)]"
+              className="mt-0.5 h-4 w-4 shrink-0 text-teal-dark"
               aria-hidden="true"
             />
             <div>
-              <dt className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
+              <dt className="font-mono text-[11px] uppercase tracking-wider text-muted">
                 RESPONSIBLE DEPARTMENT
               </dt>
-              <dd className="mt-0.5 font-bold text-[var(--ink)]">
+              <dd className="mt-0.5 font-bold text-ink">
                 {deptLabel}
               </dd>
-              <dd className="text-[12px] text-[var(--ink-muted)]">
+              <dd className="text-[12px] text-muted">
                 Filed {formatRelativeTime(issue.created_at)}
               </dd>
             </div>
@@ -352,12 +352,12 @@ export default async function IssueDetailPage({
       />
 
       {/* Scroll-Drawing Public Timeline */}
-      <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-5 shadow-[var(--shadow-soft)] sm:p-6">
-        <div className="mb-4 border-b border-[var(--hairline)] pb-3">
-          <h2 className="font-display text-[19px] font-bold text-[var(--ink)]">
+      <section className="rounded-2xl border border-hairline bg-surface p-5 shadow-panel sm:p-6">
+        <div className="mb-4 border-b border-hairline pb-3">
+          <h2 className="font-display text-[19px] font-bold text-ink tracking-[-.02em]">
             Public Record Timeline
           </h2>
-          <p className="text-[13px] text-[var(--ink-soft)]">
+          <p className="text-[13px] text-body">
             Every confirmation and department update stays permanently dated.
           </p>
         </div>
@@ -366,30 +366,30 @@ export default async function IssueDetailPage({
 
       {/* Nearby Open Issues in Same Area */}
       {nearbyAreaIssues && nearbyAreaIssues.length > 0 && (
-        <section className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)]">
-          <div className="border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5">
-            <h2 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-[var(--ink)]">
+        <section className="rounded-2xl border border-hairline bg-surface shadow-panel">
+          <div className="border-b border-hairline bg-brand-soft px-4 py-2.5">
+            <h2 className="font-mono text-[12px] font-bold uppercase tracking-[0.08em] text-ink">
               Other Open Reports in {issue.area}
             </h2>
           </div>
-          <ul className="divide-y divide-[var(--hairline)]">
+          <ul className="divide-y divide-hairline">
             {nearbyAreaIssues.map((other) => {
               const otherCode = formatTrackingCode(other.id);
               return (
                 <li key={other.id}>
                   <Link
                     href={`/issues/${otherCode}`}
-                    className="flex items-center justify-between gap-3 px-4 py-3 transition duration-200 ease-out hover:bg-[var(--paper-dark)]/60"
+                    className="flex items-center justify-between gap-3 px-4 py-3 transition duration-200 ease-out hover:bg-brand-soft/60"
                   >
                     <div className="min-w-0">
-                      <p className="font-mono text-[11px] font-bold text-[var(--register-green)]">
+                      <p className="font-mono text-[11px] font-bold text-teal-dark">
                         {otherCode}
                       </p>
-                      <p className="truncate text-[14px] font-bold text-[var(--ink)]">
+                      <p className="truncate text-[14px] font-bold text-ink">
                         {other.title}
                       </p>
                     </div>
-                    <span className="shrink-0 font-mono text-[12px] text-[var(--ink-muted)]">
+                    <span className="shrink-0 font-mono text-[12px] text-muted">
                       {getDaysOpen(other.created_at)}d open →
                     </span>
                   </Link>

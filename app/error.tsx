@@ -2,14 +2,14 @@
 
 import * as React from 'react';
 import { AlertCircle } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/app/ui/action-button';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card';
+} from '@/app/ui/card';
 
 export default function GlobalError({
   error,

@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import type { HotspotPairRow, IssueRow } from '@/lib/types/database';
-import { IssuesMapExplorer } from '@/components/map/issues-map-explorer';
-import { RegisterPageSkeleton } from '@/components/ui/skeleton-register';
+import { IssuesMapExplorer } from '@/app/ui/issues-map-explorer';
+import { RegisterPageSkeleton } from '@/app/ui/skeleton-register';
 
 export const metadata: Metadata = {
   title: 'Karachi Live Civic Map & Register',
@@ -18,11 +18,11 @@ export default async function HomePage() {
   if (!isSupabaseConfigured()) {
     return (
       <div className="mx-auto max-w-xl px-4 py-12">
-        <div className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]">
-          <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
+        <div className="rounded-3xl border border-hairline bg-surface p-8 shadow-panel">
+          <h1 className="font-display text-[21px] font-bold text-ink tracking-[-.03em]">
             Live civic register is currently unavailable
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--ink-soft)]">
+          <p className="mt-2 text-[14px] text-body">
             Please try again shortly. For urgent emergencies in Karachi, call
             Police 15 or Rescue 1122.
           </p>

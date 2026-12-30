@@ -3,7 +3,7 @@ import { getServerAuthContext } from '@/lib/supabase/auth';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import type { IssueRow } from '@/lib/types/database';
-import { TrackLookup } from '@/components/track/track-lookup';
+import { TrackLookup } from '@/app/track/track-lookup';
 
 export const metadata: Metadata = {
   title: 'Track a Report',

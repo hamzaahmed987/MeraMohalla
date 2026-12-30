@@ -4,9 +4,9 @@ import { Bricolage_Grotesque, Figtree } from 'next/font/google';
 import { getServerAuthContext } from '@/lib/supabase/auth';
 import { createClient } from '@/lib/supabase/server';
 import { I18nProvider } from '@/lib/i18n/context';
-import { AppShell } from '@/components/layout/app-shell';
-import type { TickerIssueItem } from '@/components/layout/mohalla-ticker';
-import { PwaInstallProvider } from '@/components/pwa/install-app-prompt';
+import { AppShell } from '@/app/ui/app-shell';
+import type { TickerIssueItem } from '@/app/ui/mohalla-ticker';
+import { PwaInstallProvider } from '@/app/ui/install-app-prompt';
 import './theme.css';
 
 // Vizara brand fonts, self-hosted at build time via next/font (no Google request from browser).

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getServerAuthContext } from '@/lib/supabase/auth';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
-import { AuthPanel } from '@/components/auth/auth-panel';
+import { AuthPanel } from '@/app/auth/auth-panel';
 
 export const metadata: Metadata = {
   title: 'Sign In & Account',
@@ -17,14 +17,14 @@ export default async function AuthPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
-      <header className="border-b border-[var(--hairline)] pb-4">
-        <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
+      <header className="border-b border-hairline pb-4">
+        <p className="font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-teal-dark">
           MERAMOHALLA ACCOUNT
         </p>
-        <h1 className="mt-1 font-display text-[28px] font-extrabold text-[var(--ink)] sm:text-[34px]">
+        <h1 className="mt-1 font-display text-[28px] font-extrabold text-ink sm:text-[34px] tracking-[-.03em]">
           Sign in or create an account
         </h1>
-        <p className="mt-1 text-[14px] text-[var(--ink-soft)]">
+        <p className="mt-1 text-[14px] text-body">
           Residents can report and confirm issues without signing up. Sign in
           below to sync your reports or access the Department Desk.
         </p>

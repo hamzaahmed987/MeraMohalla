@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import { getServerAuthContext } from '@/lib/supabase/auth';
-import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import { isStaffRole } from '@/lib/constants/roles';
-import type { HotspotPairRow, IssueRow } from '@/lib/types/database';
-import { AdminPanel } from '@/components/admin/admin-panel';
-import { AdminSignInWall } from '@/components/admin/admin-sign-in-wall';
+import { AdminPanel } from '@/app/admin/admin-panel';
+import { AdminSignInWall } from '@/app/admin/admin-sign-in-wall';
 import { getTeamUsers, type TeamUser } from '@/lib/admin/team-users';
+import { getAdminQueue } from '@/lib/admin/queue';
 
 export const metadata: Metadata = {
   title: 'Admin Panel',
@@ -21,11 +20,11 @@ export default async function AdminPage() {
   if (!isSupabaseConfigured()) {
     return (
       <div className="mx-auto max-w-xl py-8">
-        <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-6">
-          <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
+        <div className="rounded-2xl border border-hairline bg-surface p-6">
+          <h1 className="font-display text-[21px] font-bold text-ink tracking-[-.03em]">
             Admin Panel is temporarily unavailable
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--ink-soft)]">
+          <p className="mt-2 text-[14px] text-body">
             Please try again shortly.
           </p>
         </div>
@@ -40,48 +39,9 @@ export default async function AdminPage() {
     return <AdminSignInWall signedInAsCitizen={Boolean(auth)} />;
   }
 
-  let issues: IssueRow[] = [];
-  let hotspots: HotspotPairRow[] = [];
-  let fetchError: string | null = null;
-
-  // Councilors are scoped server-side to their assigned area. With no
-  // area assigned they get an empty queue plus an in-panel notice.
-  const councilorWithoutArea = auth.role === 'councilor' && !auth.area;
-
-  if (!councilorWithoutArea) {
-    try {
-      const supabase = await createClient();
-      let issuesQuery = supabase
-        .from('issues')
-        .select('*')
-        .order('urgency', { ascending: false })
-        .order('report_count', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(500);
-
-      if (auth.role === 'councilor' && auth.area) {
-        issuesQuery = issuesQuery.eq('area', auth.area);
-      }
-
-      const [issuesRes, hotspotsRes] = await Promise.all([
-        issuesQuery,
-        supabase.rpc('get_hotspot_pairs'),
-      ]);
-
-      if (issuesRes.error) {
-        fetchError = issuesRes.error.message;
-      } else if (issuesRes.data) {
-        issues = issuesRes.data;
-      }
-
-      if (!hotspotsRes.error && hotspotsRes.data) {
-        hotspots = hotspotsRes.data;
-      }
-    } catch (err) {
-      fetchError =
-        err instanceof Error ? err.message : 'Unable to load admin queue.';
-    }
-  }
+  // Server seed (Vizara pattern): first screen renders with data, SWR
+  // revalidates in the browser through /api/admin/issues.
+  const { issues, hotspots, fetchError } = await getAdminQueue(auth);
 
   // Real photo counts per issue + who the councilor of each area is.
   const photoCounts: Record<string, number> = {};

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { createClient } from '@/lib/supabase/server';
 import { isSupabaseConfigured } from '@/lib/supabase/env';
 import type { HotspotPairRow, IssueRow } from '@/lib/types/database';
-import { ScorecardView } from '@/components/scorecard/scorecard-view';
+import { ScorecardView } from '@/app/scorecard/scorecard-view';
 
 export const metadata: Metadata = {
   title: 'Karachi City Stats & Department Ledger',
@@ -20,11 +20,11 @@ export default async function ScorecardPage() {
   if (!isSupabaseConfigured()) {
     return (
       <div className="mx-auto max-w-xl py-8">
-        <div className="rounded-3xl border border-[var(--hairline)] bg-[var(--paper-card)] p-8 shadow-[var(--shadow-soft)]">
-          <h1 className="font-display text-[21px] font-bold text-[var(--ink)]">
+        <div className="rounded-3xl border border-hairline bg-surface p-8 shadow-panel">
+          <h1 className="font-display text-[21px] font-bold text-ink tracking-[-.03em]">
             City Stats ledger is temporarily unavailable
           </h1>
-          <p className="mt-2 text-[14px] text-[var(--ink-soft)]">
+          <p className="mt-2 text-[14px] text-body">
             Please try again shortly.
           </p>
         </div>
