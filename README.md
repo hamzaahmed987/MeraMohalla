@@ -14,7 +14,8 @@ MeraMohalla lets Karachi residents report civic problems—snatching, theft, bro
 - **Framework:** Next.js 16 (App Router, TypeScript, `proxy.ts`), Node.js 22+, `"type": "module"`
 - **AI Agents:** Vercel AI SDK 7 (`ai`, `ToolLoopAgent`, `Output.object`, `createAgentUIStreamResponse`), `@ai-sdk/react` (`useChat`), Gemini via `@ai-sdk/google` / `@ai-sdk/google-vertex`
 - **Database & Backend Services:** Supabase Postgres + PostGIS, Auth (Anonymous + Email/Password), Private Storage (`report-photos`), Realtime (`public.issues`)
-- **Map & UI:** Leaflet + `react-leaflet` + OpenStreetMap tiles, Tailwind CSS v4, shadcn/ui primitives, Zod
+- **Map & UI:** Leaflet + `react-leaflet` + OpenStreetMap tiles, Tailwind CSS v4
+- **Structure & design:** follows the Vizara project — `app/theme.css` design tokens (ink/teal-dark/cloud/saffron), Bricolage Grotesque + Figtree public fonts, DM Sans + Manrope admin theme, shared primitives in `app/ui/`, screen components in their `app/<screen>/` folders, server-seeded pages with SWR revalidation for staff data
 
 ---
 
