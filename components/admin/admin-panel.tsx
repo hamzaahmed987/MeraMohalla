@@ -17,7 +17,6 @@ import {
   RefreshCw,
   Save,
   Search,
-  ShieldCheck,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
@@ -151,6 +150,7 @@ export function AdminPanel({
   const [mobileView, setMobileView] = React.useState<'queue' | 'detail'>(
     'queue'
   );
+  const [mainTab, setMainTab] = React.useState<'issues' | 'team'>('issues');
   const inspectorRef = React.useRef<HTMLElement | null>(null);
 
   // Live updates; councilors never receive other areas into their queue.
@@ -214,16 +214,6 @@ export function AdminPanel({
     };
   }, [issues]);
 
-  const topAreas = React.useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const issue of issues) {
-      if (!isOpenStatus(issue.status)) continue;
-      counts.set(issue.area, (counts.get(issue.area) ?? 0) + 1);
-    }
-    return Array.from(counts.entries())
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8);
-  }, [issues]);
 
   const queue = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -354,7 +344,7 @@ export function AdminPanel({
 
   const statCards = [
     {
-      label: 'Open Issues',
+      label: 'Open',
       value: stats.open,
       active: statusFilter === 'open' && !urgencyOnly,
       onClick: () => {
@@ -363,7 +353,7 @@ export function AdminPanel({
       },
     },
     {
-      label: 'Urgent (U4–U5)',
+      label: 'Urgent',
       value: stats.urgent,
       active: urgencyOnly,
       onClick: () => {
@@ -400,72 +390,62 @@ export function AdminPanel({
     },
   ] as const;
 
-  const categoryBreakdown = React.useMemo(() => {
-    const counts = new Map<IssueCategory, number>();
-    for (const issue of issues) {
-      if (!isOpenStatus(issue.status)) continue;
-      counts.set(issue.category, (counts.get(issue.category) ?? 0) + 1);
-    }
-    return ISSUE_CATEGORIES.map((cat) => ({
-      category: cat,
-      count: counts.get(cat) ?? 0,
-    })).filter((row) => row.count > 0);
-  }, [issues]);
-  const maxCategoryCount = Math.max(
-    1,
-    ...categoryBreakdown.map((row) => row.count)
-  );
-
   return (
     <div className="space-y-5">
-      {/* Masthead */}
-      <header className="border-b border-[var(--hairline)] pb-4">
-        <p className="flex items-center gap-1.5 font-mono text-[12px] font-bold uppercase tracking-[0.12em] text-[var(--register-green)]">
-          <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          ADMIN PANEL · {ROLE_LABELS[auth.role].toUpperCase()}
-        </p>
-        <h1 className="mt-1 font-display text-[26px] font-extrabold leading-tight text-[var(--ink)] sm:text-[32px]">
-          {isCouncilor ? 'Mere Area ke Maslay' : 'Karachi Issue Queue'}
-        </h1>
-        <p className="mt-1 text-[14px] text-[var(--ink-soft)]">
-          <span className="font-semibold text-[var(--ink)]">{scopeLabel}</span>
-          {' · '}Signed in as{' '}
-          <span className="break-all font-mono font-semibold text-[var(--ink)]">
-            {auth.displayName ?? auth.email ?? ROLE_LABELS[auth.role]}
-          </span>
-          {' · '}Sorted by Urgency × Days Open
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => router.refresh()}
-          >
+      {/* Header */}
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-display text-[24px] font-extrabold leading-tight text-[var(--ink)] sm:text-[28px]">
+            {isCouncilor ? 'Mere Area ke Maslay' : 'Admin Panel'}
+          </h1>
+          <p className="mt-0.5 text-[13px] text-[var(--ink-soft)]">
+            {ROLE_LABELS[auth.role]} · {scopeLabel} ·{' '}
+            {auth.displayName ?? auth.email}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button type="button" size="sm" variant="ghost" onClick={() => router.refresh()}>
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Refresh
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void exportQueueCsv()}
-            disabled={queue.length === 0}
-          >
+          <Button type="button" size="sm" variant="ghost" onClick={() => exportQueueCsv()} disabled={queue.length === 0}>
             <Download className="h-4 w-4" aria-hidden="true" />
-            Export Queue CSV ({queue.length})
+            Export
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void handleSignOut()}
-          >
+          <Button type="button" size="sm" variant="ghost" onClick={() => void handleSignOut()}>
             <LogOut className="h-4 w-4" aria-hidden="true" />
             Sign Out
           </Button>
         </div>
       </header>
+
+      {/* Main tabs (admin only) */}
+      {auth.role === 'admin' && (
+        <div role="tablist" aria-label="Admin sections" className="flex gap-1 border-b border-[var(--hairline)]">
+          {(
+            [
+              ['issues', `Issues (${stats.open} open)`],
+              ['team', 'Team & Areas'],
+            ] as const
+          ).map(([tab, label]) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={mainTab === tab}
+              onClick={() => setMainTab(tab)}
+              className={cn(
+                '-mb-px min-h-[44px] border-b-2 px-4 text-[14px] font-bold cursor-pointer',
+                mainTab === tab
+                  ? 'border-[var(--register-green)] text-[var(--register-green)]'
+                  : 'border-transparent text-[var(--ink-soft)] hover:text-[var(--ink)]'
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {isCouncilor && !auth.area && (
         <div
@@ -491,8 +471,10 @@ export function AdminPanel({
         </div>
       )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-2.5 min-[480px]:grid-cols-3 lg:grid-cols-5">
+      {mainTab === 'issues' && (
+        <>
+      {/* Stats — one clean strip, tap to filter */}
+      <div className="grid grid-cols-5 divide-x divide-[var(--hairline)] overflow-hidden rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)]">
         {statCards.map((card) => (
           <button
             key={card.label}
@@ -501,113 +483,19 @@ export function AdminPanel({
             aria-pressed={card.active}
             title={`Filter queue: ${card.label}`}
             className={cn(
-              'rounded-2xl border p-3.5 text-start shadow-[var(--shadow-soft)] transition duration-200 ease-out cursor-pointer',
-              card.active
-                ? 'border-[var(--register-green)] bg-[var(--register-green-tint)]'
-                : 'border-[var(--hairline)] bg-[var(--paper-card)] hover:border-[var(--register-green)]'
+              'px-2 py-3 text-center transition duration-200 ease-out cursor-pointer sm:px-3',
+              card.active ? 'bg-[var(--register-green-tint)]' : 'hover:bg-[var(--paper-dark)]'
             )}
           >
-            <p className="font-display text-[24px] font-extrabold tabular-nums text-[var(--ink)]">
+            <p className={cn('font-display text-[20px] font-extrabold tabular-nums sm:text-[24px]', card.active ? 'text-[var(--register-green)]' : 'text-[var(--ink)]')}>
               {card.value}
             </p>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+            <p className="text-[10px] font-semibold text-[var(--ink-muted)] sm:text-[11px]">
               {card.label}
             </p>
           </button>
         ))}
       </div>
-
-      {/* Where are the issues? Top open areas */}
-      {!isCouncilor && topAreas.length > 0 && (
-        <section
-          aria-label="Areas with most open issues"
-          className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[var(--shadow-soft)]"
-        >
-          <h2 className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            Kahan maslay zyada hain? Open issues by area — tap to filter
-          </h2>
-          <div className="no-scrollbar -mx-1 mt-2.5 flex gap-2 overflow-x-auto px-1 pb-1">
-            <button
-              type="button"
-              onClick={() => setAreaFilter('all')}
-              aria-pressed={areaFilter === 'all'}
-              className={cn(
-                'min-h-[40px] shrink-0 rounded-full border px-3.5 text-[12px] font-bold cursor-pointer',
-                areaFilter === 'all'
-                  ? 'border-transparent bg-[var(--register-green)] text-white'
-                  : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink-soft)]'
-              )}
-            >
-              All Karachi
-            </button>
-            {topAreas.map(([area, count]) => (
-              <button
-                key={area}
-                type="button"
-                onClick={() => setAreaFilter(area)}
-                aria-pressed={areaFilter === area}
-                className={cn(
-                  'min-h-[40px] shrink-0 rounded-full border px-3.5 text-[12px] font-bold cursor-pointer',
-                  areaFilter === area
-                    ? 'border-transparent bg-[var(--register-green)] text-white'
-                    : 'border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink-soft)]'
-                )}
-              >
-                {area} · {count} open
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Open issues by category */}
-      {categoryBreakdown.length > 0 && (
-        <section
-          aria-label="Open issues by category"
-          className="rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[var(--shadow-soft)]"
-        >
-          <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-            Open issues by category — tap to filter
-          </h2>
-          <div className="mt-3 grid grid-cols-1 gap-2 min-[560px]:grid-cols-2 lg:grid-cols-4">
-            {categoryBreakdown.map(({ category, count }) => (
-              <button
-                key={category}
-                type="button"
-                aria-pressed={categoryFilter === category}
-                onClick={() =>
-                  setCategoryFilter(
-                    categoryFilter === category ? 'all' : category
-                  )
-                }
-                className={cn(
-                  'rounded-xl border p-3 text-start cursor-pointer',
-                  categoryFilter === category
-                    ? 'border-[var(--register-green)] bg-[var(--register-green-tint)]'
-                    : 'border-[var(--hairline)] bg-[var(--paper)] hover:border-[var(--register-green)]'
-                )}
-              >
-                <span className="flex items-center justify-between gap-2 text-[13px] font-bold text-[var(--ink)]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CategoryGlyph category={category} className="h-4 w-4" />
-                    {CATEGORY_META[category].label}
-                  </span>
-                  <span className="tabular-nums">{count}</span>
-                </span>
-                <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[var(--paper-dark)]">
-                  <span
-                    className="block h-full rounded-full bg-[var(--register-green)]"
-                    style={{
-                      width: `${Math.round((count / maxCategoryCount) * 100)}%`,
-                    }}
-                  />
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* Filters */}
       <section
@@ -731,13 +619,17 @@ export function AdminPanel({
       <div className="grid min-w-0 gap-5 lg:grid-cols-12">
         <section
           className={cn(
-            'min-w-0 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] shadow-[var(--shadow-soft)] lg:col-span-6',
+            'min-w-0 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] lg:col-span-6',
             mobileView === 'detail' && 'hidden lg:block'
           )}
         >
-          <div className="flex items-center justify-between border-b border-[var(--hairline)] bg-[var(--paper-dark)] px-4 py-2.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink)]">
-            <span>QUEUE ({queue.length})</span>
-            <span>URGENCY × DAYS</span>
+          <div className="flex items-center justify-between border-b border-[var(--hairline)] px-4 py-3">
+            <span className="text-[14px] font-bold text-[var(--ink)]">
+              Issues ({queue.length})
+            </span>
+            <span className="text-[12px] text-[var(--ink-muted)]">
+              Urgent pehle
+            </span>
           </div>
 
           {queue.length === 0 ? (
@@ -856,7 +748,7 @@ export function AdminPanel({
               status update yahan milega.
             </div>
           ) : (
-            <div className="space-y-4 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-4 shadow-[var(--shadow-soft)] sm:p-5 lg:sticky lg:top-24">
+            <div className="space-y-4 rounded-2xl border border-[var(--hairline)] bg-[var(--paper-card)] p-4 sm:p-5 lg:sticky lg:top-24">
               <button
                 type="button"
                 onClick={() => setMobileView('queue')}
@@ -887,16 +779,13 @@ export function AdminPanel({
               </p>
 
               {/* Exact location */}
-              <div className="rounded-xl border border-[var(--hairline)] bg-[var(--paper)] p-3.5">
-                <p className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
-                  <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  Issue Location
-                </p>
-                <p className="mt-1 text-[14px] font-bold text-[var(--ink)]">
+              <div>
+                <p className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--ink)]">
+                  <MapPin className="h-4 w-4 text-[var(--register-green)]" aria-hidden="true" />
                   {selectedIssue.area}, Karachi
-                </p>
-                <p className="font-mono text-[12px] tabular-nums text-[var(--ink-soft)]">
-                  {selectedIssue.lat.toFixed(5)}, {selectedIssue.lng.toFixed(5)}
+                  <span className="font-mono text-[11px] font-normal tabular-nums text-[var(--ink-muted)]">
+                    {selectedIssue.lat.toFixed(5)}, {selectedIssue.lng.toFixed(5)}
+                  </span>
                 </p>
                 <p className="mt-1 text-[12px] text-[var(--ink-soft)]">
                   Area Councilor:{' '}
@@ -915,7 +804,7 @@ export function AdminPanel({
                     key={selectedIssue.id}
                     title={`Map of issue location in ${selectedIssue.area}`}
                     loading="lazy"
-                    className="h-44 w-full border-0 sm:h-52"
+                    className="h-40 w-full border-0"
                     src={`https://www.openstreetmap.org/export/embed.html?bbox=${selectedIssue.lng - 0.008}%2C${selectedIssue.lat - 0.005}%2C${selectedIssue.lng + 0.008}%2C${selectedIssue.lat + 0.005}&layer=mapnik&marker=${selectedIssue.lat}%2C${selectedIssue.lng}`}
                   />
                 </div>
@@ -1066,7 +955,10 @@ export function AdminPanel({
         </section>
       </div>
 
-      {auth.role === 'admin' && (
+        </>
+      )}
+
+      {auth.role === 'admin' && mainTab === 'team' && (
         <TeamManagement
           currentUserId={auth.userId}
           initialUsers={teamUsers}
