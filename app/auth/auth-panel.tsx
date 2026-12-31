@@ -165,79 +165,103 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
     );
   }
 
+  // Signed in: show only the person's details — never ask email/password again.
+  if (user && !user.isAnonymous) {
+    const details: Array<[string, string]> = [
+      ["Name", user.displayName ?? "—"],
+      ["Email", user.email ?? "—"],
+      ["Role", ROLE_LABELS[user.role]],
+    ];
+    if (user.role === "councilor") {
+      details.push(["Assigned area", user.area ?? "Not assigned yet — admin se assign karwayein"]);
+    }
+    if (user.role === "authority") {
+      details.push([
+        "Department",
+        user.department
+          ? (DEPARTMENT_LABELS[user.department] ?? user.department)
+          : "Not assigned yet",
+      ]);
+    }
+    return (
+      <section className="rounded-[18px] border border-hairline bg-surface p-5 shadow-panel sm:p-6">
+        <div className="flex items-center gap-3">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand-soft text-teal-dark">
+            {isStaffRole(user.role) ? (
+              <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <UserCheck className="h-6 w-6" aria-hidden="true" />
+            )}
+          </span>
+          <div className="min-w-0">
+            <p className="text-[11px] font-extrabold uppercase tracking-[.12em] text-teal-dark">
+              {ROLE_LABELS[user.role]} — signed in
+            </p>
+            <p className="truncate font-display text-[20px] font-extrabold tracking-[-.02em] text-ink">
+              {user.displayName ?? user.email ?? `Resident #${shortUserId(user.userId)}`}
+            </p>
+          </div>
+        </div>
+
+        <dl className="mt-5 divide-y divide-hairline rounded-2xl border border-hairline bg-cloud px-4">
+          {details.map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between gap-4 py-3">
+              <dt className="text-[12px] font-extrabold uppercase tracking-[.1em] text-body">
+                {label}
+              </dt>
+              <dd className="min-w-0 truncate text-right text-[14px] font-semibold text-ink">
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        {message && (
+          <div className="mt-4">
+            <Notice tone="ok">{message}</Notice>
+          </div>
+        )}
+
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          {isStaffRole(user.role) ? (
+            <Link
+              href="/admin-panel"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center whitespace-nowrap rounded-full bg-ink px-5 text-[15px] font-bold text-white transition-colors hover:bg-teal-dark"
+            >
+              Open Admin Panel →
+            </Link>
+          ) : (
+            <Link
+              href="/track"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center whitespace-nowrap rounded-full bg-ink px-5 text-[15px] font-bold text-white transition-colors hover:bg-teal-dark"
+            >
+              My Reports →
+            </Link>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy === "signout"}
+            onClick={handleSignOut}
+            className="min-h-[48px] rounded-full px-5"
+          >
+            {busy === "signout" ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+            )}
+            Sign out
+          </Button>
+        </div>
+        <p className="mt-3 text-[12px] text-body">
+          Doosra account use karna hai to pehle sign out karein.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      {/* Active Session Card */}
-      {user && (
-        <section className="rounded-2xl border border-hairline bg-surface p-5 shadow-panel">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              {isStaffRole(user.role) ? (
-                <ShieldCheck
-                  className="h-5 w-5 text-teal-dark"
-                  aria-hidden="true"
-                />
-              ) : (
-                <UserCheck
-                  className="h-5 w-5 text-teal-dark"
-                  aria-hidden="true"
-                />
-              )}
-              <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-teal-dark">
-                  {isStaffRole(user.role)
-                    ? `${ROLE_LABELS[user.role].toUpperCase()} SESSION`
-                    : user.isAnonymous
-                      ? 'GUEST CITIZEN SESSION'
-                      : 'CITIZEN ACCOUNT'}
-                </p>
-                <p className="font-display text-[17px] font-bold text-ink">
-                  {user.email ?? `Resident #${shortUserId(user.userId)}`}
-                </p>
-                {user.role === 'councilor' && (
-                  <p className="text-[13px] text-body">
-                    {user.area
-                      ? `Assigned area: ${user.area}`
-                      : 'No area assigned yet — ask an admin to assign your area.'}
-                  </p>
-                )}
-                {user.role === 'authority' && user.department && (
-                  <p className="text-[13px] text-body">
-                    {DEPARTMENT_LABELS[user.department] ?? user.department}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {isStaffRole(user.role) ? (
-                <Button asChild size="sm">
-                  <Link href="/admin-panel">Open Admin Panel →</Link>
-                </Button>
-              ) : (
-                <Button asChild size="sm">
-                  <Link href="/track">My Reports →</Link>
-                </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy === 'signout'}
-                onClick={handleSignOut}
-              >
-                {busy === 'signout' ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <LogOut className="h-4 w-4" />
-                )}
-                Sign out
-              </Button>
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* Email Sign-In / Sign-Up Form */}
       <section>
         <p className="text-[12px] font-extrabold uppercase tracking-[.12em] text-body">

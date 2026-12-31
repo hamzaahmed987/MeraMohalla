@@ -61,11 +61,14 @@ export default async function AuthPage() {
           MeraMohalla Account
         </p>
         <h2 className="mt-1.5 font-display text-[26px] font-extrabold tracking-[-.03em] text-ink sm:text-[30px]">
-          Sign in or create an account
+          {authContext && !authContext.isAnonymous
+            ? "Your account"
+            : "Sign in or create an account"}
         </h2>
         <p className="mt-1.5 text-[14px] leading-relaxed text-body">
-          Residents apni reports sync karein. Staff apne email se sign in karke
-          seedha Admin Panel par jayenge.
+          {authContext && !authContext.isAnonymous
+            ? "Aap signed in hain. Neeche aap ki account details hain."
+            : "Residents apni reports sync karein. Staff apne email se sign in karke seedha Admin Panel par jayenge."}
         </p>
         <div className="mt-6">
           <AuthPanel initialUser={authContext} isConfigured={configured} />
