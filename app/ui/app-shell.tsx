@@ -158,10 +158,10 @@ export function AppShell({
                     aria-pressed={active}
                     onClick={() => setLocale(opt.value)}
                     className={cn(
-                      'min-h-[36px] rounded-full px-2.5 text-[12px] font-semibold transition duration-200 ease-out cursor-pointer sm:px-3',
+                      'min-h-[36px] rounded-full px-3 text-[12px] font-bold transition duration-200 ease-out cursor-pointer sm:px-3.5',
                       active
                         ? 'bg-teal-dark text-white'
-                        : 'text-muted hover:text-ink'
+                        : 'text-body hover:bg-brand-soft hover:text-teal-dark'
                     )}
                   >
                     {opt.label}
@@ -186,35 +186,23 @@ export function AppShell({
               <span className="hidden min-[430px]:inline">Admin</span>
             </Link>
 
-            {/* Quiet right-side links on desktop */}
-            <div className="hidden items-center gap-4 ps-1 text-[13px] md:flex">
-              <Link
-                href="/dashboard"
-                className={cn(
-                  'whitespace-nowrap underline-offset-4 transition duration-200 ease-out hover:underline',
-                  pathname.startsWith('/dashboard')
-                    ? 'font-bold text-teal-dark underline'
-                    : 'text-muted hover:text-ink'
-                )}
-              >
-                {dict.nav.authority}
-              </Link>
-              <Link
-                href="/auth"
-                className={cn(
-                  'whitespace-nowrap underline-offset-4 transition duration-200 ease-out hover:underline',
-                  pathname.startsWith('/auth')
-                    ? 'font-bold text-teal-dark underline'
-                    : 'text-muted hover:text-ink'
-                )}
-              >
-                {authContext
-                  ? authContext.role !== 'citizen'
-                    ? authContext.email?.split('@')[0] ?? dict.nav.account
-                    : `#${shortUserId(authContext.userId)}`
-                  : dict.nav.signIn}
-              </Link>
-            </div>
+            {/* Account link on desktop (Department Desk removed: it duplicated Admin Panel) */}
+            <Link
+              href="/auth"
+              title={authContext?.email ?? dict.nav.signIn}
+              className={cn(
+                'hidden max-w-[140px] truncate whitespace-nowrap text-[13px] font-semibold underline-offset-4 transition duration-200 ease-out hover:underline xl:block',
+                pathname.startsWith('/auth')
+                  ? 'font-bold text-teal-dark underline'
+                  : 'text-body hover:text-ink'
+              )}
+            >
+              {authContext
+                ? authContext.role !== 'citizen'
+                  ? authContext.email?.split('@')[0] ?? dict.nav.account
+                  : `#${shortUserId(authContext.userId)}`
+                : dict.nav.signIn}
+            </Link>
           </div>
         </div>
       </header>

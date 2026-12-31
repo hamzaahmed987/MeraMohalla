@@ -134,7 +134,7 @@ body:has(.admin-theme) { background: #f4f8f7; }
   --color-foreground: var(--ink);
   --color-card: var(--paper-surface);
   --color-card-foreground: var(--ink);
-  --color-muted: var(--paper-ruled);
+  /* --color-muted is the Vizara muted text colour above; do not redefine it as a surface tint (that made text-muted invisible). */
   --color-muted-foreground: var(--ink-muted);
   --color-border: var(--hairline);
   --color-primary: var(--register-green);
