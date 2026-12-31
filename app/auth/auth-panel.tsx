@@ -30,6 +30,10 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
   const router = useRouter();
   const [user, setUser] = React.useState<AuthContext | null>(initialUser);
   const [mode, setMode] = React.useState<'signin' | 'signup'>('signin');
+  // Who is signing in: resident, admin, or government/area responsible member.
+  const [signInAs, setSignInAs] = React.useState<'resident' | 'admin' | 'gov'>(
+    'resident'
+  );
 
   // Strictly empty initial fields — never prefill credentials
   const [email, setEmail] = React.useState('');
@@ -75,9 +79,15 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
         const loaded = await refreshSession();
         router.refresh();
         if (loaded && isStaffRole(loaded.role)) {
-          router.push('/admin');
+          // Staff open the separate dashboard site.
+          router.push('/admin-panel');
+        } else if (signInAs !== 'resident') {
+          setError(
+            'Ye account resident hai — admin/councilor/officer access admin assign karta hai. Access milne ke baad isi email se sign in karein.'
+          );
         } else {
           setMessage('Signed in successfully.');
+          router.push('/');
         }
       } else {
         if (password.length < 6) {
@@ -111,9 +121,14 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
         const loaded = await refreshSession();
         router.refresh();
         if (loaded && isStaffRole(loaded.role)) {
-          router.push('/admin');
+          router.push('/admin-panel');
+        } else if (signInAs !== 'resident') {
+          setMessage(
+            'Account ban gaya. Admin/councilor/officer role admin assign karega — assign hone ke baad sign in par dashboard khulega.'
+          );
         } else {
           setMessage('Account created and signed in.');
+          router.push('/');
         }
       }
     } catch {
@@ -197,7 +212,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
             <div className="flex flex-wrap gap-2">
               {isStaffRole(user.role) ? (
                 <Button asChild size="sm">
-                  <Link href="/admin">Open Admin Panel →</Link>
+                  <Link href="/admin-panel">Open Admin Panel →</Link>
                 </Button>
               ) : (
                 <Button asChild size="sm">
@@ -225,10 +240,50 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
 
       {/* Email Sign-In / Sign-Up Form */}
       <section>
+        <p className="text-[12px] font-extrabold uppercase tracking-[.12em] text-body">
+          Aap kis tor par sign in kar rahe hain?
+        </p>
+        <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Sign in as">
+          {(
+            [
+              ['resident', 'Resident', 'Aam shehri'],
+              ['admin', 'Admin', 'Poora system'],
+              ['gov', 'Councilor / Officer', 'Area zimmedar'],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={signInAs === value}
+              onClick={() => {
+                setSignInAs(value);
+                setError(null);
+              }}
+              className={cn(
+                'min-h-[64px] rounded-2xl border px-2.5 py-2.5 text-left transition-colors cursor-pointer',
+                signInAs === value
+                  ? 'border-teal-dark bg-brand-soft ring-2 ring-teal-dark/25'
+                  : 'border-hairline bg-surface hover:border-brand-line'
+              )}
+            >
+              <span className={cn('block text-[13px] font-extrabold leading-tight', signInAs === value ? 'text-teal-dark' : 'text-ink')}>
+                {label}
+              </span>
+              <span className="mt-0.5 block text-[11px] font-medium text-body">{hint}</span>
+            </button>
+          ))}
+        </div>
+        {signInAs !== 'resident' && (
+          <p className="mt-2.5 text-[12px] leading-relaxed text-body">
+            Staff sign in par alag dashboard site khulegi. Role admin assign
+            karta hai — khud se admin/councilor nahi bana ja sakta.
+          </p>
+        )}
         <div
           role="tablist"
           aria-label="Sign in or register"
-          className="grid grid-cols-2 gap-1 rounded-full border border-hairline bg-cloud p-1"
+          className="mt-5 grid grid-cols-2 gap-1 rounded-full border border-hairline bg-cloud p-1"
         >
           <button
             type="button"
@@ -266,7 +321,7 @@ export function AuthPanel({ initialUser, isConfigured }: AuthPanelProps) {
           </button>
         </div>
 
-        <form onSubmit={handleEmailSubmit} noValidate className="mt-6 space-y-4">
+        <form onSubmit={handleEmailSubmit} noValidate className="mt-5 space-y-4">
           {mode === 'signup' && (
             <Notice tone="info">
               New accounts are Karachi Resident accounts. Admin, Area

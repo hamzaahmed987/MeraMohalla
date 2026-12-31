@@ -194,7 +194,7 @@ export default async function IssueDetailPage({
             auth.role === 'councilor' ||
             auth.role === 'authority') && (
           <Link
-            href="/admin"
+            href="/admin-panel"
             className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-hairline bg-surface px-3 font-mono text-[12px] font-bold text-ink hover:bg-brand-soft"
           >
             <ShieldCheck

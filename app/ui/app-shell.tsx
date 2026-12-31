@@ -11,7 +11,6 @@ import {
   MessageSquareText,
   Plus,
   Search,
-  ShieldCheck,
 } from 'lucide-react';
 import type { AuthContext } from '@/lib/supabase/auth';
 import { useI18n } from '@/lib/i18n/context';
@@ -41,6 +40,7 @@ export function AppShell({
   const pathname = usePathname();
   const { locale, setLocale, dict } = useI18n();
   const isHome = pathname === '/';
+  const isAdminPanel = pathname.startsWith('/admin-panel');
 
   const primaryNav = [
     { href: '/', label: dict.nav.map, icon: MapPin },
@@ -48,6 +48,16 @@ export function AppShell({
     { href: '/scorecard', label: dict.nav.stats, icon: BarChart3 },
     { href: '/assistant', label: dict.nav.assistant, icon: MessageSquareText },
   ] as const;
+
+  if (isAdminPanel) {
+    return (
+      <div className="min-h-dvh bg-canvas text-ink">
+        <main id="main-content" className="mx-auto w-full max-w-[1440px] px-3.5 py-5 min-[400px]:px-4 sm:px-6 sm:py-7">
+          {children}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-cloud text-ink">
@@ -124,19 +134,6 @@ export function AppShell({
             >
               {dict.nav.track}
             </Link>
-            <Link
-              href="/admin"
-              aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
-              className={cn(
-                'inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[14px] font-semibold tracking-tight transition duration-200 ease-out',
-                pathname.startsWith('/admin')
-                  ? 'bg-teal-dark text-white shadow-panel'
-                  : 'text-body hover:bg-brand-soft hover:text-teal-dark'
-              )}
-            >
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              {dict.nav.admin}
-            </Link>
           </nav>
 
           {/* Right Cluster: Language Switcher + Quiet Utility Links */}
@@ -170,31 +167,15 @@ export function AppShell({
               })}
             </div>
 
-            {/* Admin Panel entry — visible on phones/tablets too, not buried */}
-            <Link
-              href="/admin"
-              aria-label={dict.nav.admin}
-              aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
-              className={cn(
-                'inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 text-[12px] font-bold transition duration-200 ease-out lg:hidden',
-                pathname.startsWith('/admin')
-                  ? 'border-teal-dark bg-teal-dark text-white'
-                  : 'border-hairline bg-surface text-teal-dark shadow-panel'
-              )}
-            >
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden min-[430px]:inline">Admin</span>
-            </Link>
-
-            {/* Account link on desktop (Department Desk removed: it duplicated Admin Panel) */}
+            {/* Top-right Sign In — role is chosen on the auth page */}
             <Link
               href="/auth"
               title={authContext?.email ?? dict.nav.signIn}
               className={cn(
-                'hidden max-w-[140px] truncate whitespace-nowrap text-[13px] font-semibold underline-offset-4 transition duration-200 ease-out hover:underline xl:block',
+                'inline-flex min-h-[40px] max-w-[150px] items-center truncate whitespace-nowrap rounded-full px-4 text-[13px] font-bold transition duration-200 ease-out',
                 pathname.startsWith('/auth')
-                  ? 'font-bold text-teal-dark underline'
-                  : 'text-body hover:text-ink'
+                  ? 'bg-teal-deep text-white'
+                  : 'bg-ink text-white hover:bg-teal-dark'
               )}
             >
               {authContext
@@ -276,23 +257,6 @@ export function AppShell({
                   className="text-ink underline-offset-4 hover:text-teal-dark hover:underline"
                 >
                   {dict.footer.privacy}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center gap-1.5 font-semibold text-teal-dark underline-offset-4 hover:underline"
-                >
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  {dict.footer.admin}
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/dashboard"
-                  className="text-ink underline-offset-4 hover:text-teal-dark hover:underline"
-                >
-                  {dict.footer.authority}
                 </Link>
               </li>
               <li>
